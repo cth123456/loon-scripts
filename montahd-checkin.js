@@ -17,7 +17,7 @@
  */
 
 var BASE = "https://montahd.com";
-var SCRIPT_VERSION = "1.0.0";
+var SCRIPT_VERSION = "1.0.1";
 var UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
 
 var FIELD_USER = "单账号[用户名或邮箱]";
@@ -27,13 +27,15 @@ var FIELD_NODE = "指定节点或策略组[可留空]";
 var TOKEN_KEY = "montahd_token";
 
 // ---------------- 配置与时间 ----------------
-function readField(key) {
+function readRawField(key) {
   try {
     if (typeof $persistentStore === "undefined") return "";
     var v = $persistentStore.read(key);
-    return v != null ? String(v).trim() : "";
+    return v != null ? String(v) : "";
   } catch (e) { return ""; }
 }
+
+function readField(key) { return readRawField(key).trim(); }
 
 function writeField(key, value) {
   try { if (typeof $persistentStore !== "undefined") $persistentStore.write(value, key); } catch (e) {}
@@ -131,8 +133,8 @@ function finish(title, subtitle, body, silent) {
 
 // ---------------- 登录 ----------------
 function login(cb) {
-  var user = readField(FIELD_USER), pass = readField(FIELD_PASS);
-  if (!user || !pass) return cb("未配置账号：请在插件里填写「单账号[用户名或邮箱]」和「单账号[密码]」");
+  var user = readField(FIELD_USER), pass = readRawField(FIELD_PASS);
+  if (!user || !pass.trim()) return cb("未配置账号：请在插件里填写「单账号[用户名或邮箱]」和「单账号[密码]」");
   http("POST", "/api/auth/login", { username: user, password: pass }, null, function (err, resp) {
     if (err) return cb("登录请求失败：" + err);
     var out = parse(resp.body);
