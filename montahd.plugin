@@ -1,5 +1,5 @@
 #!name=MontaHD 每日签到
-#!desc=v1.0.1 · 自动登录拿令牌并缓存，令牌失效自动重新登录。密码按原样传递，保留首尾空格。签到前自动获取算术验证码并解答提交，无需人工参与。定时任务每小时唤起，仅在「签到时间点」匹配时签到，留空则每小时执行。需要立即签到请运行「MontaHD 手动签到」，不受时间点限制。
+#!desc=v1.0.2 · 自动登录拿令牌并缓存，令牌失效自动重新登录。密码按原样传递，保留首尾空格。签到前自动获取算术验证码并解答提交，无需人工参与。定时任务每小时唤起，仅在「签到时间点」匹配时签到，留空则每小时执行。需要立即签到请运行「MontaHD 手动签到」，不受时间点限制。
 #!author=cth123456
 #!homepage=https://github.com/cth123456/loon-scripts
 #!icon=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Proxy.png
