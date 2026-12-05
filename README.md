@@ -74,7 +74,7 @@ https://raw.githubusercontent.com/cth123456/loon-scripts/main/EOOS.plugin
 远程插件：
 
 ```
-https://raw.githubusercontent.com/cth123456/loon-scripts/main/MontaHD.plugin
+https://raw.githubusercontent.com/cth123456/loon-scripts/main/montahd.plugin
 ```
 
 按页面前端实际流程实现：账号密码登录并缓存 `accessToken`；检查签到状态；获取算术验证码并自动计算；提交签到。旧 EOOS 插件已废弃，不再指向 EOOS 接口。
