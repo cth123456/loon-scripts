@@ -145,7 +145,11 @@ function login(cb) {
       log("登录成功，已缓存令牌");
       return cb(null, out.accessToken);
     }
-    cb("登录失败：" + ((out && out.message) || ("HTTP " + resp.status)));
+    var message = out && out.message || ("HTTP " + resp.status);
+    if (/username or password is invalid/i.test(message)) {
+      return cb("MontaHD 拒绝了插件中填写的账号/密码。请确认这里填的是 MontaHD 新站账号，而不是旧 EOOS 凭据；密码现已按原样发送，首尾空格会保留。不要把密码发到聊天里。");
+    }
+    cb("登录失败：" + message);
   });
 }
 
