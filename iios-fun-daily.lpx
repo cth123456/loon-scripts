@@ -1,0 +1,8 @@
+#!name=iios.fun 每日签到（测试版）
+#!desc=只执行每日签到；不跑广告、不显示令牌、不通过中转。导入后请在同一设备打开并登录 www.iios.fun。
+[Script]
+http-request ^https:\/\/www\.iios\.fun\/api\/(base|user\/info)(\?[^#]*)?$ script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/main/iios-fun-daily.js, tag=iios.fun 保存登录状态, requires-body=false, timeout=10, enable=true
+cron "5 5 * * *" script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/main/iios-fun-daily.js, tag=iios.fun 每日签到, timeout=20, enable=true
+generic script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/main/iios-fun-daily.js, tag=iios.fun 手动签到, argument="manual", timeout=20, enable=true
+[Mitm]
+hostname = www.iios.fun
