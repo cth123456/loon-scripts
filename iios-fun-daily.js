@@ -5,6 +5,7 @@
   "use strict";
   const site = "https://www.iios.fun";
   const slot = "local.iios.fun.daily.auth.v1";
+  const stampSlot = slot + ".checkedAt";
   const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   const spki = "MIGeMA0GCSqGSIb3DQEBAQUAA4GMADCBiAKBgE8/mRyYJwyMjSGNL9ClZzkly2+SoSXiPcyH6t2sfmgpgJEn9uuQRG+VeBIaAurtfkGxwb+gzY2dEJED1KhZtj/H5koPhZq5MnJuAEDE6YlL61ELJY5PPRWPl2MO5aWsaX32dfXlrdDsKx+UlLbwDjagMVo0Z/GiODO6yGbYp8wZAgMBAAE=";
   const authPattern = /^(?:Basic|Bearer) [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/i;
@@ -92,15 +93,27 @@
       const headers = $request.headers || {};
       const name = Object.keys(headers).find(k => k.toLowerCase() === "authorization");
       const val = name && typeof headers[name] === "string" ? headers[name].trim() : "";
-      if (val.length <= 4096 && authPattern.test(val) && val !== $persistentStore.read(slot)) {
-        return done($persistentStore.write(val, slot) ? "登录令牌已储存在 Loon" : "令牌未能保存", true);
+      if (val.length <= 4096 && authPattern.test(val)) {
+        const existing = val === $persistentStore.read(slot);
+        if (!existing && !$persistentStore.write(val, slot)) return done("令牌未能保存");
+        $persistentStore.write(String(Date.now()), stampSlot);
+        return done(existing ? "已重新读到登录令牌" : "登录令牌已储存在 Loon", existing);
       }
+      return done(val ? "检测到登录头，但格式与旧版不同" : "请求未带 Authorization，请确认网页已登录", true);
     }
     return done("");
   }
-  const manual = typeof $argument !== "undefined" && $argument === "manual";
+  const mode = typeof $argument !== "undefined" ? $argument : "";
+  const manual = mode === "manual";
   const auth = $persistentStore.read(slot) || "";
-  if (!authPattern.test(auth) || auth.length > 4096) return done("未保存登录令牌，请在同一设备打开并登录 iios.fun", !manual);
+  const hasAuth = authPattern.test(auth) && auth.length <= 4096;
+  if (mode === "status") {
+    if (!hasAuth) return done("没有已保存的令牌；请在开启 Loon 的同一设备登录 www.iios.fun");
+    const when = Number($persistentStore.read(stampSlot));
+    const seen = when > 0 && Number.isFinite(when) ? "；本机最后读到时间 " + new Date(when).toLocaleString() : "；这是旧版保存的令牌，暂无读取时间";
+    return done("已保存令牌（尚未验证有效）" + seen);
+  }
+  if (!hasAuth) return done("未保存登录令牌，请在同一设备打开并登录 iios.fun", !manual);
   try {
     if (typeof $crypto === "undefined" || !$crypto.aes) return done("当前 Loon 不支持所需的 AES 功能");
     const rand = rng(auth);
@@ -114,7 +127,17 @@
     }, (err,res,data) => {
       if (err) return done("网络或证书错误，未确认签到");
       const code = Number(res && (res.status || res.statusCode));
-      if (code===401 || code===403) return done("服务拒绝请求（HTTP "+code+"），未确认签到");
+      if (code===401 || code===403) {
+        const h = res.headers || {};
+        const get = key => String(h[Object.keys(h).find(n => n.toLowerCase() === key)] || "").toLowerCase();
+        const head = typeof data === "string" ? data.slice(0,8192) : "";
+        const challenge = get("cf-mitigated") === "challenge" ||
+          /(?:challenges\.cloudflare\.com|\/cdn-cgi\/challenge-platform|window\._cf_chl_opt)/i.test(head);
+        const kind = challenge ? "Cloudflare 验证页" :
+          /text\/html/i.test(get("content-type")) || /^\s*(?:<!doctype html|<html)/i.test(head) ? "网页拒绝响应" :
+          /json/i.test(get("content-type")) || /^\s*[\[{]/.test(head) ? "接口拒绝响应（JSON）" : "服务拒绝请求";
+        return done(kind + "（HTTP " + code + "），未确认签到");
+      }
       if (!(code>=200 && code<300)) return done("接口异常（HTTP "+(code||"未知")+"），未确认签到");
       try {
         if (typeof data !== "string" || data.length > 65536) throw new Error("body");
