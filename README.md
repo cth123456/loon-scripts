@@ -2,6 +2,30 @@
 
 个人 Loon 远程规则与插件。仓库只发布公开规则和插件包装，不保存账号、订阅密钥或设备配置。
 
+## 分流规则集（rules/）
+
+按用途拆成独立文件，在 Loon 里每引用一个就是一个可单独命名、单独选策略的规则集合，便于在「规则」页区分和排错。
+
+| 文件 | 内容 | 建议策略 |
+| --- | --- | --- |
+| `rules/agentrouter.list` | AgentRouter 站点与 `/v1` API（含备用域名） | 固定单节点的手动组，**不要用 load-balance** |
+| `rules/github.list` | github.com / githubusercontent.com / githubassets.com | 能连通 GitHub 的组 |
+| `rules/chinatax.list` | 国家税务总局发票查验平台 | `DIRECT` |
+| `rules/paypal.list` | PayPal（关键词） | 美国节点 |
+| `rules/adult-video.list` | 成人影音站点（关键词） | 美国节点 |
+| `rules/cn-ads.list` | 腾讯/GDT 广告域名 | `DIRECT` |
+
+引用地址格式：
+
+```text
+https://raw.githubusercontent.com/cth123456/loon-scripts/main/rules/agentrouter.list
+```
+
+AgentRouter 集合务必配一个**固定出口**的手动组：该站用阿里云 WAF 滑动验证，
+出口 IP 在取页面、加载脚本、提交验证之间发生变化时会一直停在空白页；
+它的 API 还校验客户端 User-Agent，非白名单客户端会返回
+`401 unauthorized client detected`。
+
 ## Apple Intelligence / Siri 远程规则
 
 按截图的 17 项域名整理，包含 Siri、Apple Intelligence / Private Cloud Compute、iCloud Private Relay，以及截图列出的定位和资源域名。纯分流规则，不含 MITM、脚本或重写。

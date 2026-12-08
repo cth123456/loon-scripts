@@ -1,0 +1,9 @@
+# NAME: GitHub（代码托管）
+# FORMAT: Loon Remote Rule; policy must be a group whose nodes can reach GitHub.
+# TOTAL: 3 (3 DOMAIN-SUFFIX)
+# Kept separate from the general remote GitHub set because the fallback
+# load-balance group could not reach GitHub reliably (2026-09-10).
+
+DOMAIN-SUFFIX,github.com
+DOMAIN-SUFFIX,githubusercontent.com
+DOMAIN-SUFFIX,githubassets.com
