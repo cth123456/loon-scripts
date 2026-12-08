@@ -2,6 +2,7 @@
 #!desc = 配对保存 Safari 登录 Cookie 与浏览器标识，每日检查登录并读取主题；不自动点赞。需要 iCloud Loon/Scripts 中已安装的 linuxdo-cookie-compat.js 与 linuxdo-checkin-compat.js。
 #!author = cth123456
 #!homepage = https://github.com/cth123456/loon-scripts
+#!icon = https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!date = 2026-12-08
@@ -16,8 +17,8 @@ notify = switch,true,tag=结果通知,desc=执行后发送系统通知
 captureNotify = switch,true,tag=会话抓取通知,desc=Cookie 或浏览器标识更新时发送通知
 
 [Script]
-request if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do Safari 会话抓取", timeout=10
-cron ${cronExpression} then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}}) with tag="Linux.do 定时保活（兼容版）", timeout=300
+request if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do Safari 会话抓取", img_url="safari", timeout=10
+cron ${cronExpression} then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}}) with tag="Linux.do 定时保活（兼容版）", img_url="https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg", timeout=300
 generic then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}}) with tag="Linux.do 手动保活（兼容版）", img_url="checkmark.circle.fill", timeout=300
 
 [Mitm]

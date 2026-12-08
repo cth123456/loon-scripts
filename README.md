@@ -190,6 +190,8 @@ https://raw.githubusercontent.com/cth123456/loon-scripts/main/LinuxDO_Checkin.pl
 
 这是已在本人 iPhone 验证成功的本地兼容脚本的插件包装；仓库只发布包装配置，不上传 Cookie、浏览器会话或本地脚本正文。原始插件来自 [MyUI0/pic](https://github.com/MyUI0/pic/blob/main/scripts/LinuxDO_Checkin.lpx)。
 
+插件首页与定时入口使用 `linuxdo.svg`，取自 Linux.do 首页内嵌的官方站点图标；会话抓取和手动入口分别使用 Loon 内置的 `safari` 与 `checkmark.circle.fill` 图标。
+
 安装前，iCloud Loon 的 `Scripts/` 目录必须已有 `linuxdo-cookie-compat.js` 与 `linuxdo-checkin-compat.js`。仅导入远程插件不会下载这两个本地脚本；它不是独立安装包，新的设备需要先同步这两个文件。
 
 兼容脚本将同一 Safari 请求中的 Cookie 和 User-Agent 配对保存在 Loon 本地，忽略不含登录凭据的抓取结果，并区分 Cloudflare 挑战与普通 403。插件复用相同存储键，切换包装不会清空已保存会话。Loon 3.5.1(983)+；默认每天 08:15、3 个主题、单帖 15 秒，插件参数可调整，并有独立的「Linux.do 手动保活（兼容版）」入口。
