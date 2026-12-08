@@ -1,8 +1,6 @@
 const SITE = "https://openminds.one";
 const CLAIM_PATH = "/claim/api/";
 const SESSION_KEY = "openminds.daily.session";
-const EMAIL_KEY = "邮箱[会话失效时选填]";
-const PASSWORD_KEY = "密码[会话失效时选填]";
 const LOCK_KEY = "openminds.daily.lock";
 const NOTICE_KEY = "openminds.daily.notice";
 const ARGUMENT = typeof $argument !== "undefined" ? String($argument) : "";
@@ -57,7 +55,7 @@ function captureLogin() {
       accessToken: credentials.access_token,
       expiresAt: Date.now() + (Number(credentials.expires_in) || 0) * 1000
     }));
-    report("已保存网页登录会话，可以运行「OpenMinds 会话自检」", true);
+    report("已保存网页登录会话，可以运行「OpenMinds 每日领取」", true);
   } catch {
     report("保存网页登录会话失败，请检查 Loon 本地存储", true);
   } finally {
@@ -125,28 +123,6 @@ function storeSession(next, current) {
   return next;
 }
 
-function passwordLogin() {
-  const email = read(EMAIL_KEY);
-  const password = read(PASSWORD_KEY);
-  if (!email || !password) return Promise.reject(new Error("专用登录已失效，请重新配对或在插件中填写邮箱和密码"));
-  return request("post", "/api/v1/auth/login", null, email && password ? { email, password } : {}).then((response) => {
-    if (response.status === 400 || response.status === 401 || response.status === 403) {
-      throw new Error("邮箱或密码不正确，或网站要求人机验证");
-    }
-    const result = requireSuccess(response, "自动登录");
-    const credentials = result.data;
-    if (result.code !== 0 || !credentials || typeof credentials.access_token !== "string" ||
-        !credentials.access_token || typeof credentials.refresh_token !== "string" || !credentials.refresh_token) {
-      throw new Error("登录响应无法识别；若网页要求人机验证，请重新配对");
-    }
-    return {
-      refreshToken: credentials.refresh_token,
-      accessToken: credentials.access_token,
-      expiresAt: Date.now() + (Number(credentials.expires_in) || 0) * 1000
-    };
-  });
-}
-
 async function run() {
   if (!MANUAL && ARGUMENT !== "scheduled") return report("请从插件中的定时或手动入口运行");
   const day = chinaDay();
@@ -155,7 +131,7 @@ async function run() {
 
   let session = stored.startsWith("{") ? json(stored) : { refreshToken: stored };
   if (!session || typeof session.refreshToken !== "string" || !/^\S+$/.test(session.refreshToken)) {
-    throw new Error("配对数据无效，请重新导入网页 refresh_token");
+    throw new Error("配对数据无效，请在 Safari 无痕窗口重新登录 OpenMinds");
   }
   if (!MANUAL && session.claimedDay === day) return report("今天已领取，本次定时检查跳过");
 
@@ -171,8 +147,7 @@ async function run() {
   async function refreshSession() {
     const response = await request("post", "/api/v1/auth/refresh", null, { refresh_token: session.refreshToken });
     if (response.status === 401 || response.status === 400 || response.status === 403) {
-      session = storeSession(await passwordLogin(), stored);
-      return;
+      throw new Error("网页登录已失效，请在 Safari 无痕窗口重新登录 OpenMinds");
     }
     const result = requireSuccess(response, "续期登录");
     const credentials = result.data;
@@ -197,15 +172,10 @@ async function run() {
     }
     let response = await readStatus();
     if ((response.status === 401 || response.status === 403) && !refreshed) {
-      const fallback = await passwordLogin();
-      session = storeSession(fallback, stored);
+      await refreshSession();
       response = await readStatus();
     }
-    if (!refreshed && (response.status === 401 || response.status === 403)) {
-      session = storeSession(await passwordLogin(), stored);
-      response = await readStatus();
-    }
-    if (response.status === 401 || response.status === 403) throw new Error("每日领取拒绝了当前登录，请重新配对或填写邮箱密码");
+    if (response.status === 401 || response.status === 403) throw new Error("每日领取拒绝了当前登录，请在 Safari 无痕窗口重新登录 OpenMinds");
     const status = claimStatus(response);
     if (!status.enabled) return report("站方暂停了每日领取");
     const summary = (details) => `当前账户余额 $${details.balance.toFixed(2)}，今日额度 $${details.target.toFixed(2)}`;
