@@ -1,7 +1,6 @@
 const SITE = "https://openminds.one";
 const CLAIM_PATH = "/claim/api/";
 const SESSION_KEY = "openminds.daily.session";
-const HOURS_KEY = "领取时间[北京时间，可留空]";
 const EMAIL_KEY = "邮箱[会话失效时选填]";
 const PASSWORD_KEY = "密码[会话失效时选填]";
 const LOCK_KEY = "openminds.daily.lock";
@@ -30,36 +29,6 @@ function read(key) {
   } catch {
     return "";
   }
-}
-
-function beijingHour() {
-  return new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCHours();
-}
-
-function runHours() {
-  const found = [];
-  for (const part of read(HOURS_KEY).split(",")) {
-    const value = part.trim();
-    const range = value.match(/^(\d{1,2})\s*-\s*(\d{1,2})$/);
-    if (range) {
-      const from = Number(range[1]);
-      const to = Number(range[2]);
-      if (from < 0 || from > 23 || to < 0 || to > 23) continue;
-      if (from <= to) {
-        for (let hour = from; hour <= to; hour++) if (found.indexOf(hour) < 0) found.push(hour);
-      } else {
-        for (let hour = from; hour <= 23; hour++) if (found.indexOf(hour) < 0) found.push(hour);
-        for (let hour = 0; hour <= to; hour++) if (found.indexOf(hour) < 0) found.push(hour);
-      }
-      continue;
-    }
-    if (!/^\d{1,2}$/.test(value)) continue;
-    const hour = Number(value);
-    if (hour < 0 || hour > 23 || found.indexOf(hour) >= 0) continue;
-    found.push(hour);
-  }
-  if (!found.length) return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
-  return found;
 }
 
 function json(raw) {
@@ -161,11 +130,6 @@ async function run() {
   let session = stored.startsWith("{") ? json(stored) : { refreshToken: stored };
   if (!session || typeof session.refreshToken !== "string" || !/^\S+$/.test(session.refreshToken)) {
     throw new Error("配对数据无效，请重新导入网页 refresh_token");
-  }
-  if (!MANUAL) {
-    const hours = runHours();
-    const hour = beijingHour();
-    if (hours.indexOf(hour) < 0) return;
   }
   if (!MANUAL && session.claimedDay === day) return;
 
