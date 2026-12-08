@@ -6,8 +6,10 @@ const PASSWORD_KEY = "密码[会话失效时选填]";
 const LOCK_KEY = "openminds.daily.lock";
 const NOTICE_KEY = "openminds.daily.notice";
 const ARGUMENT = typeof $argument !== "undefined" ? String($argument) : "";
-const MANUAL = ARGUMENT === "manual";
-const LOGIN_RESPONSE = typeof $request !== "undefined" && typeof $response !== "undefined";
+const MANUAL = ARGUMENT === "manual" || ARGUMENT === "";
+const LOGIN_RESPONSE = ARGUMENT === "" && typeof $request !== "undefined" && $request &&
+  typeof $response !== "undefined" && $response && typeof $request.url === "string" &&
+  /^https:\/\/openminds\.one\/api\/v1\/auth\/login(?:\/2fa)?$/.test($request.url);
 let stored = "";
 let lockKey = "";
 
@@ -155,14 +157,14 @@ async function run() {
   if (!session || typeof session.refreshToken !== "string" || !/^\S+$/.test(session.refreshToken)) {
     throw new Error("配对数据无效，请重新导入网页 refresh_token");
   }
-  if (!MANUAL && session.claimedDay === day) return;
+  if (!MANUAL && session.claimedDay === day) return report("今天已领取，本次定时检查跳过");
 
   const now = Date.now();
   const previous = read(LOCK_KEY);
   if (Number(previous.split(":")[0]) > now) return report("已有一次领取正在运行");
   const lock = `${now + 90000}:${Math.random()}`;
   save(LOCK_KEY, lock);
-  if (read(LOCK_KEY) !== lock) return;
+  if (read(LOCK_KEY) !== lock) return report("另一次领取已开始，本次跳过");
 
   lockKey = lock;
 
@@ -234,9 +236,12 @@ async function run() {
 }
 
 if (LOGIN_RESPONSE) captureLogin();
-else run().catch((error) => {
-  const day = chinaDay();
-  const firstNotice = $persistentStore.read(NOTICE_KEY) !== day;
-  if (firstNotice) $persistentStore.write(day, NOTICE_KEY);
-  report(error.message, MANUAL || firstNotice);
-}).finally(() => $done());
+else {
+  if (MANUAL) console.log("[OpenMinds 每日领取] 正在检查配对与今日领取状态…");
+  run().catch((error) => {
+    const day = chinaDay();
+    const firstNotice = $persistentStore.read(NOTICE_KEY) !== day;
+    if (firstNotice) $persistentStore.write(day, NOTICE_KEY);
+    report(error.message, MANUAL || firstNotice);
+  }).finally(() => $done());
+}
