@@ -6,8 +6,8 @@
 
 [Script]
 http-response ^https:\/\/openminds\.one\/api\/v1\/auth\/login(\/2fa)?$ script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/ac5bd1bf2d0662087a22e97d39dc624e6c5a98b9/openminds-daily.js,tag="OpenMinds 自动配对",requires-body=true,timeout=10,enable=true
-cron "5 0,8,20 * * *" script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/ac5bd1bf2d0662087a22e97d39dc624e6c5a98b9/openminds-daily.js,tag="OpenMinds 每日领取",timeout=75,enable=true,argument="scheduled"
-generic script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/ac5bd1bf2d0662087a22e97d39dc624e6c5a98b9/openminds-daily.js,tag="OpenMinds 会话自检",timeout=75,enable=true,argument="manual"
+cron "5 0,8,20 * * *" script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/7988dbe7c9d92d7941da6295c1250c6e8bef70ee/openminds-daily.js,tag="OpenMinds 每日领取",timeout=75,enable=true,argument="scheduled"
+generic script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/7988dbe7c9d92d7941da6295c1250c6e8bef70ee/openminds-daily.js,tag="OpenMinds 手动领取（显示结果）",timeout=75,enable=true,argument="manual"
 
 [Mitm]
 hostname = openminds.one
