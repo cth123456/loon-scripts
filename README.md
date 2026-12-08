@@ -10,15 +10,15 @@
 | --- | --- | --- |
 | `rules/agentrouter.list` | AgentRouter 站点与 `/v1` API（含备用域名） | 固定单节点的手动组，**不要用 load-balance** |
 | `rules/chinatax.list` | 国家税务总局发票查验平台 | `DIRECT` |
-| `rules/adult-video.list` | 成人影音站点（关键词） | 美国节点 |
 | `rules/cn-ads.list` | 腾讯/GDT 广告域名 | `DIRECT` |
 
-GitHub 与 PayPal 不再自维护，改用 blackmatrix7/ios_rule_script 的完整集合：
+GitHub、PayPal 与成人影音改为引用现成公共集合：
 
 | 用途 | 引用地址 |
 | --- | --- |
 | GitHub | `https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Loon/GitHub/GitHub.list` |
 | PayPal | `https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Loon/PayPal/PayPal.list` |
+| 成人影音 | `https://raw.githubusercontent.com/LM-Firefly/Rules/master/PROXY/Porn.list` |
 
 引用地址格式：
 
