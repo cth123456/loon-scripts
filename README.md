@@ -112,6 +112,26 @@ https://raw.githubusercontent.com/cth123456/loon-scripts/main/montahd.plugin
 
 仓库和日志不含账号、令牌或验证码原文。
 
+## OpenMinds 每日领取插件
+
+插件使用 [OpenMinds 左侧「每日领取」](https://openminds.one/claim/) 的同一套接口。北京时间 00:00 刷新，每个账户每天可领一次。$200 是站方显示的最低档，实际补到站方为该账户设定的当日额度。Loon 每小时第 5 分钟检查，确认当天已领后停查，第二天继续。如果余额已满，稍后仍会检查有无可领额度。领取成功会通知到账金额和站方确认后的余额。
+
+### 安装与首次配对
+
+1. 在要长期运行的设备上，打开 Loon 的「插件」，添加 `https://raw.githubusercontent.com/cth123456/loon-scripts/main/OpenMinds.plugin`，并启用 Loon 的 VPN 和脚本功能。配置文件里已有该远程引用时，直接同步配置。
+2. 在 Safari 无痕窗口正常登录 [OpenMinds](https://openminds.one/)，完成网页要求的验证。这个登录会话专供 Loon 使用。在 Mac 上打开网页检查器的控制台，执行 `prompt('复制到 Loon', localStorage.getItem('refresh_token'))`。在 iPhone 或 iPad 上可将普通 Safari 书签的网址替换为下面整行，再在已登录的 OpenMinds 页面打开这个书签：
+
+   ```javascript
+   javascript:void(location.origin==='https://openminds.one'&&prompt('复制到 Loon',localStorage.getItem('refresh_token')||''))
+   ```
+
+3. 复制弹窗里的值，直接粘贴到 Loon 的「持久化存储 → 导入指定数据」。键填 `openminds.daily.session`，值填刚复制的内容。关闭无痕窗口，保留这个会话供 Loon 续期，并用普通文本覆写剪贴板。切换设备时重新配对，两个设备各用自己的会话。
+4. 在插件操作中运行「OpenMinds 手动领取」，以到账或「今天已领取」通知和网页「兑换记录」为准。遇到「没有可领额度」时，下一次定时仍会检查。提示登录失效时，用新的无痕登录会话覆盖同一个存储键。
+
+脚本使用 Loon 的原生网络请求和本地存储。令牌仅粘贴进运行设备的持久化存储，勿纳入配置备份或发给他人。自动运行依赖 Loon 保持运行、网络可用及站方会话有效。解除配对可删除持久化键 `openminds.daily.session`，再停用插件。
+
+来源核对：[OpenMinds 领取页](https://openminds.one/claim/) 的 `status` 和 `daily` 请求、[Loon 官方脚本文档](https://github.com/Loon0x00/LoonManual/blob/master/docs/cn/script.md)（559 stars，未声明许可证，仅参考接口规范）。GitHub 检索 `openmind 每日领取`、`openmind 签到`、`openminds.one`，未找到可复用的领取插件。
+
 ## 盖雅考勤请求观测插件
 
 这是诊断插件，本身不创建考勤，也不修改任何请求。它只观察盖雅 26.6.3 的考勤配置、位置匹配、考勤提交和照片上传路径，用于核对当前网关、调用顺序与响应结构；若 App 内发生正常提交，仍按原流程执行。
