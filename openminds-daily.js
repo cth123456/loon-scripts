@@ -1,6 +1,7 @@
 const SITE = "https://openminds.one";
 const CLAIM_PATH = "/claim/api/";
 const SESSION_KEY = "openminds.daily.session";
+const SCHEDULE_KEY = "领取时间[北京时间，如 00:05,08:05,20:05]";
 const LOCK_KEY = "openminds.daily.lock";
 const NOTICE_KEY = "openminds.daily.notice";
 const ARGUMENT = typeof $argument !== "undefined" ? String($argument) : "";
@@ -13,6 +14,26 @@ let lockKey = "";
 
 function chinaDay() {
   return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function beijingMinute() {
+  const shifted = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+}
+
+function isScheduledMinute() {
+  const configured = read(SCHEDULE_KEY);
+  const defaults = [5, 485, 1205];
+  const targets = configured
+    ? configured.split(",").map((part) => {
+        const match = part.trim().match(/^(\d{1,2}):(\d{2})$/);
+        if (!match) return -1;
+        const hour = Number(match[1]);
+        const minute = Number(match[2]);
+        return hour < 24 && minute < 60 ? hour * 60 + minute : -1;
+      }).filter((minute) => minute >= 0)
+    : defaults;
+  return (targets.length ? targets : defaults).indexOf(beijingMinute()) >= 0;
 }
 
 function report(message, notify = MANUAL) {
@@ -133,7 +154,8 @@ async function run() {
   if (!session || typeof session.refreshToken !== "string" || !/^\S+$/.test(session.refreshToken)) {
     throw new Error("配对数据无效，请在 Safari 无痕窗口重新登录 OpenMinds");
   }
-  if (!MANUAL && session.claimedDay === day) return report("今天已领取，本次定时检查跳过");
+  if (!MANUAL && session.claimedDay === day) return;
+  if (!MANUAL && !isScheduledMinute()) return;
 
   const now = Date.now();
   const previous = read(LOCK_KEY);
