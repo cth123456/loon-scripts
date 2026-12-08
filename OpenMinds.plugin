@@ -1,9 +1,10 @@
 #!name=OpenMinds 每日领取
-#!desc=每小时第 5 分钟检查每日免费额度，按站方额度领取。首次在持久化存储导入专用会话；会话失效后可换用邮箱与密码。
+#!desc=每天自动检查左侧「每日领取」并补满到站方当日额度。留空则北京时间 0:05 后每小时补查，也可填 0,8,20 等时间；手动入口立即执行。首次需在持久化存储导入专用会话，会话失效后可填邮箱与密码。
+#!input = 领取时间[北京时间，可留空]
 #!input = 邮箱[会话失效时选填]
 #!input = 密码[会话失效时选填]
 #!homepage=https://openminds.one/claim/
 
 [Script]
-cron "5 * * * *" script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/main/openminds-daily.js,tag="OpenMinds 每日领取",timeout=75,enable=true
+cron "5 * * * *" script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/main/openminds-daily.js,tag="OpenMinds 每日领取",timeout=75,enable=true,argument="scheduled"
 generic script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/main/openminds-daily.js,tag="OpenMinds 会话自检",timeout=75,enable=true,argument="manual"

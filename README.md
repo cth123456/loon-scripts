@@ -114,20 +114,21 @@ https://raw.githubusercontent.com/cth123456/loon-scripts/main/montahd.plugin
 
 ## OpenMinds 每日领取插件
 
-插件使用 [OpenMinds 左侧「每日领取」](https://openminds.one/claim/) 的同一套接口，领取动作本身和网页按钮完全一致。北京时间 00:00 刷新，每个账户每天可领一次。$200 是站方显示的最低档，实际补到站方为该账户设定的当日额度。Loon 每小时第 5 分钟检查，确认当天已领后停查，第二天继续；设备休眠错过检查时，下次开机恢复后仍会补查。如果余额已满，稍后仍会检查有无可领额度。领取成功会通知到账金额和站方确认后的余额。
+插件使用 [OpenMinds 左侧「每日领取」](https://openminds.one/claim/) 的同一套接口，领取动作本身和网页按钮完全一致。北京时间 00:00 刷新，每个账户每天可领一次。$200 是站方显示的最低档，实际补到站方为该账户设定的当日额度。Loon 每小时第 5 分钟唤起并按你设置的北京时间小时过滤，确认当天已领后停查，第二天继续；设备休眠错过检查时，下次开机恢复后仍会补查。如果余额已满，稍后仍会检查有无可领额度。领取成功会通知到账金额和站方确认后的余额。
 
 ### 安装与首次配对
 
-1. 在要长期运行的设备上，打开 Loon 的「插件」，添加 `https://raw.githubusercontent.com/cth123456/loon-scripts/main/OpenMinds.plugin`，并启用 Loon 的 VPN 和脚本功能。配置文件里已有该远程引用时，直接同步配置。
-2. 在 Safari 无痕窗口正常登录 [OpenMinds](https://openminds.one/)，完成网页要求的验证。这个登录会话专供 Loon 使用。在 Mac 上打开网页检查器的控制台，执行 `prompt('复制到 Loon', localStorage.getItem('refresh_token'))`。在 iPhone 或 iPad 上可将普通 Safari 书签的网址替换为下面整行，再在已登录的 OpenMinds 页面打开这个书签：
+1. 在要长期运行的设备上，打开 Loon 的「插件」，添加 `https://raw.githubusercontent.com/cth123456/loon-scripts/main/OpenMinds.plugin`，并启用 Loon 的 VPN 和脚本功能。配置文件里已有该远程引用时，需要先「更新全部订阅」或重新导入插件，Loon 才会刷新缓存。
+2. 在插件设置里填写 `领取时间[北京时间，可留空]`。格式只接受整点，如 `0`、`0,8,20`、`0-8,20`；留空则北京时间 0:05 后每小时补查。Loon 固定每小时第 5 分钟唤起，脚本按这里的设置过滤，所以不能指定分钟。手动「OpenMinds 会话自检」不受该选项限制。
+3. 在 Safari 无痕窗口正常登录 [OpenMinds](https://openminds.one/)，完成网页要求的验证。这个登录会话专供 Loon 使用。在 Mac 上打开网页检查器的控制台，执行 `prompt('复制到 Loon', localStorage.getItem('refresh_token'))`。在 iPhone 或 iPad 上可将普通 Safari 书签的网址替换为下面整行，再在已登录的 OpenMinds 页面打开这个书签：
 
    ```javascript
    javascript:void(location.origin==='https://openminds.one'&&prompt('复制到 Loon',localStorage.getItem('refresh_token')||''))
    ```
 
-3. 复制弹窗里的值，直接粘贴到 Loon 的「持久化存储 → 导入指定数据」。键填 `openminds.daily.session`，值填刚复制的内容。关闭无痕窗口，用普通文本覆写剪贴板。切换设备时重新配对，两个设备各用自己的会话。
-4. 在插件操作中运行「OpenMinds 会话自检」，以到账或「今天已领取」通知和网页「兑换记录」为准。遇到「没有可领额度」时，下一次定时仍会检查。
-5. 站点启用了 Turnstile 人机验证，所以登录通常需要网页验证，不能只填邮箱和密码就无条件自动登录。若会话过期，插件才会尝试用下面两个插件输入框续期：`邮箱[会话失效时选填]`、`密码[会话失效时选填]`。若被验证拦截，再按第 2 步重新配对并覆盖 `openminds.daily.session`；持续有效的专用会话不需要每天重新登录。
+4. 复制弹窗里的值，直接粘贴到 Loon 的「持久化存储 → 导入指定数据」。键填 `openminds.daily.session`，值填刚复制的内容。关闭无痕窗口，用普通文本覆写剪贴板。切换设备时重新配对，两个设备各用自己的会话。
+5. 在插件操作中运行「OpenMinds 会话自检」，以到账或「今天已领取」通知和网页「兑换记录」为准。遇到「没有可领额度」时，下一次定时仍会检查。
+6. 站点启用了 Turnstile 人机验证，所以登录通常需要网页验证，不能只填邮箱和密码就无条件自动登录。若会话过期，插件才会尝试用下面两个插件输入框续期：`邮箱[会话失效时选填]`、`密码[会话失效时选填]`。若被验证拦截，再按第 3 步重新配对并覆盖 `openminds.daily.session`；持续有效的专用会话不需要每天重新登录。
 
 脚本使用 Loon 的原生网络请求和本地存储。令牌和密码仅保存在运行设备，邮箱和密码只经 Loon 输入项及站内登录请求传递，勿纳入配置备份或发给他人。自动运行依赖 Loon 保持运行、网络可用及站方会话有效。解除配对可清空上述两个输入框并删除持久化键 `openminds.daily.session`，再停用插件。
 
