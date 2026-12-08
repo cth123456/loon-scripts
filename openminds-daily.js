@@ -1,9 +1,13 @@
 const SITE = "https://openminds.one";
 const CLAIM_PATH = "/claim/api/";
 const SESSION_KEY = "openminds.daily.session";
+const EMAIL_KEY = "邮箱[会话失效时选填]";
+const PASSWORD_KEY = "密码[会话失效时选填]";
 const LOCK_KEY = "openminds.daily.lock";
 const NOTICE_KEY = "openminds.daily.notice";
 const MANUAL = typeof $argument !== "undefined" && $argument === "manual";
+let stored = "";
+let lockKey = "";
 
 function chinaDay() {
   return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -16,6 +20,14 @@ function report(message, notify = MANUAL) {
 
 function save(key, value) {
   if (!$persistentStore.write(value, key)) throw new Error("无法写入 Loon 本地存储");
+}
+
+function read(key) {
+  try {
+    return ($persistentStore.read(key) || "").trim();
+  } catch {
+    return "";
+  }
 }
 
 function json(raw) {
@@ -78,9 +90,39 @@ function claimStatus(response) {
   return { ...result, balance, target, available };
 }
 
+function storeSession(next, current) {
+  if (read(SESSION_KEY) !== current || (lockKey && read(LOCK_KEY) !== lockKey)) throw new Error("配对信息已更新，请重新运行");
+  const updated = JSON.stringify(next);
+  save(SESSION_KEY, updated);
+  stored = updated;
+  return next;
+}
+
+function passwordLogin() {
+  const email = read(EMAIL_KEY);
+  const password = read(PASSWORD_KEY);
+  if (!email || !password) return Promise.reject(new Error("专用登录已失效，请重新配对或在插件中填写邮箱和密码"));
+  return request("post", "/api/v1/auth/login", null, email && password ? { email, password } : {}).then((response) => {
+    if (response.status === 400 || response.status === 401 || response.status === 403) {
+      throw new Error("邮箱或密码不正确，或网站要求人机验证");
+    }
+    const result = requireSuccess(response, "自动登录");
+    const credentials = result.data;
+    if (result.code !== 0 || !credentials || typeof credentials.access_token !== "string" ||
+        !credentials.access_token || typeof credentials.refresh_token !== "string" || !credentials.refresh_token) {
+      throw new Error("登录响应无法识别；若网页要求人机验证，请重新配对");
+    }
+    return {
+      refreshToken: credentials.refresh_token,
+      accessToken: credentials.access_token,
+      expiresAt: Date.now() + (Number(credentials.expires_in) || 0) * 1000
+    };
+  });
+}
+
 async function run() {
   const day = chinaDay();
-  let stored = ($persistentStore.read(SESSION_KEY) || "").trim();
+  stored = read(SESSION_KEY);
   if (!stored) return report("等待配对。请在 Loon 持久化存储导入 OpenMinds 专用会话");
 
   let session = stored.startsWith("{") ? json(stored) : { refreshToken: stored };
@@ -90,41 +132,32 @@ async function run() {
   if (!MANUAL && session.claimedDay === day) return;
 
   const now = Date.now();
-  const previous = $persistentStore.read(LOCK_KEY) || "";
+  const previous = read(LOCK_KEY);
   if (Number(previous.split(":")[0]) > now) return report("已有一次领取正在运行");
   const lock = `${now + 90000}:${Math.random()}`;
   save(LOCK_KEY, lock);
-  if ($persistentStore.read(LOCK_KEY) !== lock) return;
+  if (read(LOCK_KEY) !== lock) return;
 
-  function checkSession() {
-    if (($persistentStore.read(SESSION_KEY) || "").trim() !== stored ||
-        $persistentStore.read(LOCK_KEY) !== lock) throw new Error("配对信息已更新，请重新运行");
-  }
-
-  function saveSession() {
-    checkSession();
-    const updated = JSON.stringify(session);
-    save(SESSION_KEY, updated);
-    stored = updated;
-  }
+  lockKey = lock;
 
   async function refreshSession() {
-    checkSession();
     const response = await request("post", "/api/v1/auth/refresh", null, { refresh_token: session.refreshToken });
-    if (response.status === 401) throw new Error("专用登录已失效，请重新配对");
+    if (response.status === 401 || response.status === 400 || response.status === 403) {
+      session = storeSession(await passwordLogin(), stored);
+      return;
+    }
     const result = requireSuccess(response, "续期登录");
     const credentials = result.data;
     if (result.code !== 0 || !credentials || typeof credentials.access_token !== "string" ||
         !credentials.access_token || typeof credentials.refresh_token !== "string" || !credentials.refresh_token) {
       throw new Error("续期响应无法识别，请检查专用登录");
     }
-    session = {
+    session = storeSession({
       ...session,
       refreshToken: credentials.refresh_token,
       accessToken: credentials.access_token,
       expiresAt: Date.now() + (Number(credentials.expires_in) || 0) * 1000
-    };
-    saveSession();
+    }, stored);
   }
 
   try {
@@ -135,25 +168,29 @@ async function run() {
       refreshed = true;
     }
     let response = await readStatus();
-    if (response.status === 401 && !refreshed) {
-      await refreshSession();
+    if ((response.status === 401 || response.status === 403) && !refreshed) {
+      const fallback = await passwordLogin();
+      session = storeSession(fallback, stored);
       response = await readStatus();
     }
-    if (response.status === 401) throw new Error("每日领取拒绝了当前登录，请重新配对");
+    if (!refreshed && (response.status === 401 || response.status === 403)) {
+      session = storeSession(await passwordLogin(), stored);
+      response = await readStatus();
+    }
+    if (response.status === 401 || response.status === 403) throw new Error("每日领取拒绝了当前登录，请重新配对或填写邮箱密码");
     const status = claimStatus(response);
     if (!status.enabled) return report("站方暂停了每日领取");
     const summary = (details) => `当前账户余额 $${details.balance.toFixed(2)}，今日额度 $${details.target.toFixed(2)}`;
     if (status.claimed_today) {
       if (chinaDay() === day) {
         session.claimedDay = day;
-        saveSession();
+        storeSession(session, stored);
       }
       return report(`今天已领取。${summary(status)}`);
     }
     if (status.available < 0.01) return report(`当前没有可领额度。${summary(status)}`);
     if (chinaDay() !== day) return report("站点刚跨日，等待下一次检查");
 
-    checkSession();
     const receipt = requireSuccess(await request("post", CLAIM_PATH + "daily", session.accessToken), "提交每日领取");
     const amount = money(receipt.amount);
     if (!Number.isFinite(amount) || amount <= 0) throw new Error("未收到有效的到账金额，稍后会重新检查状态");
@@ -162,11 +199,11 @@ async function run() {
 
     if (chinaDay() === day) {
       session.claimedDay = day;
-      saveSession();
+      storeSession(session, stored);
     }
     report(`已到账 $${amount.toFixed(2)}。${summary(confirmed)}`, true);
   } finally {
-    if ($persistentStore.read(LOCK_KEY) === lock) $persistentStore.write("", LOCK_KEY);
+    if (read(LOCK_KEY) === lock) $persistentStore.write("", LOCK_KEY);
   }
 }
 
