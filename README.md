@@ -160,6 +160,24 @@ https://{known Gaia gateway}/*/api/v1/deviceCloud/app/...
 
 进入考勤页即可观察配置和位置请求。采集日志时应避免不必要的最终打卡；若确实提交，应使用本人可控账号并确认插件只输出脱敏结构。排查结束后关闭插件，避免长期解密共享网关流量。该插件不能替代服务端位置、设备、时间窗、签名或人脸活体验证。
 
+## Linux.do 每日保活（兼容版）
+
+插件地址：
+
+```text
+https://raw.githubusercontent.com/cth123456/loon-scripts/main/LinuxDO_Checkin.plugin
+```
+
+这是已在本人 iPhone 验证成功的本地兼容脚本的插件包装；仓库只发布包装配置，不上传 Cookie、浏览器会话或本地脚本正文。原始插件来自 [MyUI0/pic](https://github.com/MyUI0/pic/blob/main/scripts/LinuxDO_Checkin.lpx)。
+
+安装前，iCloud Loon 的 `Scripts/` 目录必须已有 `linuxdo-cookie-compat.js` 与 `linuxdo-checkin-compat.js`。仅导入远程插件不会下载这两个本地脚本；它不是独立安装包，新的设备需要先同步这两个文件。
+
+兼容脚本将同一 Safari 请求中的 Cookie 和 User-Agent 配对保存在 Loon 本地，忽略不含登录凭据的抓取结果，并区分 Cloudflare 挑战与普通 403。插件复用相同存储键，切换包装不会清空已保存会话。Loon 3.5.1(983)+；默认每天 08:15、3 个主题、单帖 15 秒，插件参数可调整，并有独立的「Linux.do 手动保活（兼容版）」入口。
+
+从主配置脚本迁移时，启用本插件并移除原来的三条 Linux.do Script，停用原始远程插件，避免定时任务重复运行。MitM 的 `linux.do` 由本插件声明。Cookie 失效时，在同一节点下用 Safari 登录并刷新首页，等待「Safari 会话已保存」通知。
+
+验证：2026-12-08 用户确认本地兼容脚本在 iPhone 成功；离线检查覆盖会话配对、无登录凭据请求不覆盖、缺失存储、403 分类与完整模拟流程。插件包装另做参数绑定、依赖文件和远程下载比对；包装本身仍需手机同步加载后确认。
+
 ## AgentRouter 自动签到插件
 
 脚本本体来自 **[ddgksf2013/Scripts](https://github.com/ddgksf2013/Scripts/blob/master/agentrouter_checkin.js)**（仓库里只保存插件包装，直接引用原作者脚本地址，作者更新自动同步）。原理：账号密码登录即签到，登录后回查个人日志确认，并查询账户余额。
