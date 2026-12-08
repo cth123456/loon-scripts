@@ -7,6 +7,7 @@ const LOCK_KEY = "openminds.daily.lock";
 const NOTICE_KEY = "openminds.daily.notice";
 const ARGUMENT = typeof $argument !== "undefined" ? String($argument) : "";
 const MANUAL = ARGUMENT === "manual";
+const LOGIN_RESPONSE = typeof $request !== "undefined" && typeof $response !== "undefined";
 let stored = "";
 let lockKey = "";
 
@@ -36,6 +37,29 @@ function json(raw) {
     return JSON.parse(raw);
   } catch {
     return null;
+  }
+}
+
+function captureLogin() {
+  try {
+    if ($request.method !== "POST" ||
+        !/^https:\/\/openminds\.one\/api\/v1\/auth\/login(?:\/2fa)?$/.test($request.url) ||
+        $response.status !== 200) return;
+    const result = json($response.body);
+    const credentials = result?.data;
+    if (result?.code !== 0 || !credentials ||
+        typeof credentials.access_token !== "string" || !/^\S+$/.test(credentials.access_token) ||
+        typeof credentials.refresh_token !== "string" || !/^\S+$/.test(credentials.refresh_token)) return;
+    save(SESSION_KEY, JSON.stringify({
+      refreshToken: credentials.refresh_token,
+      accessToken: credentials.access_token,
+      expiresAt: Date.now() + (Number(credentials.expires_in) || 0) * 1000
+    }));
+    report("已保存网页登录会话，可以运行「OpenMinds 会话自检」", true);
+  } catch {
+    report("保存网页登录会话失败，请检查 Loon 本地存储", true);
+  } finally {
+    $done({});
   }
 }
 
@@ -125,7 +149,7 @@ async function run() {
   if (!MANUAL && ARGUMENT !== "scheduled") return report("请从插件中的定时或手动入口运行");
   const day = chinaDay();
   stored = read(SESSION_KEY);
-  if (!stored) return report("等待配对。请在 Loon 持久化存储导入 OpenMinds 专用会话");
+  if (!stored) return report("等待配对。请保持 Loon 运行，在 Safari 无痕窗口登录 OpenMinds 一次");
 
   let session = stored.startsWith("{") ? json(stored) : { refreshToken: stored };
   if (!session || typeof session.refreshToken !== "string" || !/^\S+$/.test(session.refreshToken)) {
@@ -209,7 +233,8 @@ async function run() {
   }
 }
 
-run().catch((error) => {
+if (LOGIN_RESPONSE) captureLogin();
+else run().catch((error) => {
   const day = chinaDay();
   const firstNotice = $persistentStore.read(NOTICE_KEY) !== day;
   if (firstNotice) $persistentStore.write(day, NOTICE_KEY);
