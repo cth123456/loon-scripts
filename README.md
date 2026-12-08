@@ -119,11 +119,11 @@ https://raw.githubusercontent.com/cth123456/loon-scripts/main/montahd.plugin
 ### 安装与首次配对
 
 1. 在要长期运行的设备上，打开 Loon 的「插件」，添加 `https://raw.githubusercontent.com/cth123456/loon-scripts/main/OpenMinds.plugin`，并启用 Loon 的 VPN 和脚本功能。手机配置已包含该插件时，同步配置即可。
-2. 默认的三次运行由插件内的 `cron "5 0,8,20 * * *"` 控制。要自定义实际触发时间，在自己的插件副本中修改该表达式，例如 `cron "5 0 * * *"` 每天运行一次。手动「OpenMinds 会话自检」可立即运行。
+2. 「OpenMinds 每日领取」可直接点运行，也会按 `cron "5 0,8,20 * * *"` 定时运行。
 3. 保持 Loon 运行，确保同一台设备已启用 HTTPS 解密并信任 Loon 证书。在 Safari 无痕窗口正常登录 [OpenMinds](https://openminds.one/login)，完成网页验证。收到「已保存网页登录会话」后关闭无痕标签页，给 Loon 留用这个专用会话。
-4. 运行「OpenMinds 会话自检」，以「已到账」或「今天已领取」通知为准。会话失效时重新执行第 3 步。
+4. 运行「OpenMinds 每日领取」，查看运行日志中的领取结果。会话失效时重新执行第 3 步。
 
-脚本使用 Loon 的原生网络请求和本地存储。令牌和密码仅保存在运行设备，邮箱和密码只经 Loon 输入项及站内登录请求传递，勿纳入配置备份或发给他人。自动运行依赖 Loon 保持运行、网络可用及站方会话有效。解除配对可清空上述两个输入框并删除持久化键 `openminds.daily.session`，再停用插件。
+脚本沿用本机已配对的会话。自动运行依赖 Loon 保持运行、网络可用及站方会话有效。解除配对可删除持久化键 `openminds.daily.session`，再停用插件。
 
 来源核对：[OpenMinds 领取页](https://openminds.one/claim/) 的 `status` 和 `daily` 请求、[Loon 官方脚本文档](https://github.com/Loon0x00/LoonManual/blob/master/docs/cn/script.md)（559 stars，未声明许可证，仅参考接口规范）。GitHub 检索 `openmind 每日领取`、`openmind 签到`、`openminds.one`，未找到可复用的领取插件。
 
