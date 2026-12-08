@@ -1,9 +1,13 @@
 #!name=OpenMinds 每日领取
-#!desc=每天按设备时间 00:05、08:05、20:05 领取站方每日额度。当天已领后跳过后续触发，手动入口可立即执行。首次需导入专用会话。
+#!desc=首次在 Safari 无痕窗口登录 OpenMinds，Loon 自动在本机配对。每天按设备时间 00:05、08:05、20:05 领取。当天已领后跳过后续触发。
 #!input = 邮箱[会话失效时选填]
 #!input = 密码[会话失效时选填]
 #!homepage=https://openminds.one/claim/
 
 [Script]
-cron "5 0,8,20 * * *" script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/2827e575630e111620f61f369ed0efc7217251e0/openminds-daily.js,tag="OpenMinds 每日领取",timeout=75,enable=true,argument="scheduled"
-generic script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/2827e575630e111620f61f369ed0efc7217251e0/openminds-daily.js,tag="OpenMinds 会话自检",timeout=75,enable=true,argument="manual"
+http-response ^https:\/\/openminds\.one\/api\/v1\/auth\/login(\/2fa)?$ script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/ac5bd1bf2d0662087a22e97d39dc624e6c5a98b9/openminds-daily.js,tag="OpenMinds 自动配对",requires-body=true,timeout=10,enable=true
+cron "5 0,8,20 * * *" script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/ac5bd1bf2d0662087a22e97d39dc624e6c5a98b9/openminds-daily.js,tag="OpenMinds 每日领取",timeout=75,enable=true,argument="scheduled"
+generic script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/ac5bd1bf2d0662087a22e97d39dc624e6c5a98b9/openminds-daily.js,tag="OpenMinds 会话自检",timeout=75,enable=true,argument="manual"
+
+[Mitm]
+hostname = openminds.one
