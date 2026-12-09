@@ -1,9 +1,0 @@
-# NAME: AgentRouter 公益站（站点 + /v1 API）
-# FORMAT: Loon Remote Rule; policy must be a single-node group, never load-balance.
-# TOTAL: 2 (2 DOMAIN-SUFFIX)
-# The site sits behind Aliyun WAF and runs a sliding-captcha check; its API also
-# rejects clients whose User-Agent is not on an allowlist. Route both the console
-# and the API through one fixed exit IP, otherwise the captcha page comes back blank.
-
-DOMAIN-SUFFIX,agentrouter.org
-DOMAIN-SUFFIX,air-outer.com

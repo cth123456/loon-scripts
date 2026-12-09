@@ -38,7 +38,15 @@ function isScheduledMinute() {
 
 function report(message, notify = MANUAL) {
   console.log("[OpenMinds 每日领取] " + message);
-  if (notify) $notification.post("OpenMinds 每日领取", "", message, SITE + "/claim/");
+  if (notify) {
+    try {
+      $notification.post("OpenMinds 每日领取", "", message, SITE + "/claim/");
+    } catch {}
+  }
+}
+
+function finish(message) {
+  report(message, true);
 }
 
 function save(key, value) {
@@ -145,10 +153,10 @@ function storeSession(next, current) {
 }
 
 async function run() {
-  if (!MANUAL && ARGUMENT !== "scheduled") return report("请从插件中的定时或手动入口运行");
+  if (!MANUAL && ARGUMENT !== "scheduled" && ARGUMENT !== "") return finish("请从插件中的定时或手动入口运行");
   const day = chinaDay();
   stored = read(SESSION_KEY);
-  if (!stored) return report("等待配对。请保持 Loon 运行，在 Safari 无痕窗口登录 OpenMinds 一次");
+  if (!stored) return finish("等待配对。请保持 Loon 运行，在 Safari 无痕窗口登录 OpenMinds 一次");
 
   let session = stored.startsWith("{") ? json(stored) : { refreshToken: stored };
   if (!session || typeof session.refreshToken !== "string" || !/^\S+$/.test(session.refreshToken)) {
@@ -159,10 +167,10 @@ async function run() {
 
   const now = Date.now();
   const previous = read(LOCK_KEY);
-  if (Number(previous.split(":")[0]) > now) return report("已有一次领取正在运行");
+  if (Number(previous.split(":")[0]) > now) return finish("已有一次领取正在运行");
   const lock = `${now + 90000}:${Math.random()}`;
   save(LOCK_KEY, lock);
-  if (read(LOCK_KEY) !== lock) return report("另一次领取已开始，本次跳过");
+  if (read(LOCK_KEY) !== lock) return finish("另一次领取已开始，本次跳过");
 
   lockKey = lock;
 
@@ -199,17 +207,17 @@ async function run() {
     }
     if (response.status === 401 || response.status === 403) throw new Error("每日领取拒绝了当前登录，请在 Safari 无痕窗口重新登录 OpenMinds");
     const status = claimStatus(response);
-    if (!status.enabled) return report("站方暂停了每日领取");
+    if (!status.enabled) return finish("站方暂停了每日领取");
     const summary = (details) => `当前账户余额 $${details.balance.toFixed(2)}，今日额度 $${details.target.toFixed(2)}`;
     if (status.claimed_today) {
       if (chinaDay() === day) {
         session.claimedDay = day;
         storeSession(session, stored);
       }
-      return report(`今天已领取。${summary(status)}`);
+      return finish(`今天已领取。${summary(status)}`);
     }
-    if (status.available < 0.01) return report(`当前没有可领额度。${summary(status)}`);
-    if (chinaDay() !== day) return report("站点刚跨日，等待下一次检查");
+    if (status.available < 0.01) return finish(`当前没有可领额度。${summary(status)}`);
+    if (chinaDay() !== day) return finish("站点刚跨日，等待下一次检查");
 
     const receipt = requireSuccess(await request("post", CLAIM_PATH + "daily", session.accessToken), "提交每日领取");
     const amount = money(receipt.amount);
@@ -221,19 +229,16 @@ async function run() {
       session.claimedDay = day;
       storeSession(session, stored);
     }
-    report(`已到账 $${amount.toFixed(2)}。${summary(confirmed)}`, true);
+    finish(`已到账 $${amount.toFixed(2)}。${summary(confirmed)}`);
   } finally {
     if (read(LOCK_KEY) === lock) $persistentStore.write("", LOCK_KEY);
   }
 }
 
 if (LOGIN_RESPONSE) captureLogin();
-else {
-  if (MANUAL) console.log("[OpenMinds 每日领取] 正在检查配对与今日领取状态…");
-  run().catch((error) => {
-    const day = chinaDay();
-    const firstNotice = $persistentStore.read(NOTICE_KEY) !== day;
-    if (firstNotice) $persistentStore.write(day, NOTICE_KEY);
-    report(error.message, MANUAL || firstNotice);
-  }).finally(() => $done());
-}
+else run().catch((error) => {
+  const day = chinaDay();
+  const firstNotice = $persistentStore.read(NOTICE_KEY) !== day;
+  if (firstNotice) $persistentStore.write(day, NOTICE_KEY);
+  finish(error.message);
+}).finally(() => $done());
