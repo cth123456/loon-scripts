@@ -1,0 +1,12 @@
+#!name=OpenMinds 每日领取
+#!desc=首次在 Safari 无痕窗口登录 OpenMinds，Loon 自动在本机配对。填写北京时间运行时刻；「OpenMinds 定时领取」按设定时间自动运行，「OpenMinds 手动领取」立即执行并显示结果。
+#!input = 领取时间[北京时间，如 00:05,08:05,20:05]
+#!homepage=https://openminds.one/claim/
+
+[Script]
+http-response ^https:\/\/openminds\.one\/api\/v1\/auth\/login(\/2fa)?$ script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/23c8e9a5f4ddc0f580c90c0fdd7a2a0abdc20326/openminds-daily.js,tag="OpenMinds 自动配对",requires-body=true,timeout=10,enable=true
+cron "* * * * *" script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/23c8e9a5f4ddc0f580c90c0fdd7a2a0abdc20326/openminds-daily.js,tag="OpenMinds 定时领取",timeout=75,enable=true,argument="scheduled"
+generic script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/23c8e9a5f4ddc0f580c90c0fdd7a2a0abdc20326/openminds-daily.js,tag="OpenMinds 手动领取",timeout=75,enable=true,argument="manual"
+
+[Mitm]
+hostname = openminds.one
