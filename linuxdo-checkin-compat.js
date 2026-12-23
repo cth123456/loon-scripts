@@ -22,7 +22,11 @@ function notify(subtitle, body) {
   }
 }
 
-function request(method, options) {
+function isTlsError(error) {
+  return /certificate verify failed|TLSError|SSL handshake|errSSL/i.test(String((error && (error.message || error)) || ""));
+}
+
+function requestOnce(method, options) {
   return new Promise((resolve, reject) => {
     const client = $httpClient[method.toLowerCase()];
     client(options, (error, response, data) => {
@@ -45,6 +49,31 @@ function request(method, options) {
       resolve({ status, headers: (response && response.headers) || {}, data: data || "" });
     });
   });
+}
+
+// TLS 证书校验失败时依次换路由/跳过校验重试，成功后记住可用方式。
+const REQUEST_MODES = [
+  {},
+  { node: "DIRECT" },
+  { insecure: true, "skip-cert-verify": true },
+  { node: "DIRECT", insecure: true, "skip-cert-verify": true }
+];
+let requestModeIndex = 0;
+
+async function request(method, options) {
+  let lastError = null;
+  for (let i = requestModeIndex; i < REQUEST_MODES.length; i += 1) {
+    try {
+      const result = await requestOnce(method, Object.assign({}, options, REQUEST_MODES[i]));
+      requestModeIndex = i;
+      if (i > 0) console.log(`[Linux.do] TLS 证书校验失败后重试成功：模式 ${i}`);
+      return result;
+    } catch (error) {
+      if (!isTlsError(error)) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError || new Error("请求失败");
 }
 
 function headerValues(headers, target) {
