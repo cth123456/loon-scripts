@@ -27,6 +27,35 @@ function isTlsError(error) {
   return /certificate verify failed|TLSError|SSL handshake|errSSL/i.test(String((error && (error.message || error)) || ""));
 }
 
+function isHttpRejection(error) {
+  return /^(?:Cloudflare 验证拦截|网站拒绝本次请求)/.test(String((error && (error.message || error)) || ""));
+}
+
+function briefError(error) {
+  const text = String((error && (error.message || error)) || "未知错误");
+  if (/certificate verify failed|SSL handshake|errSSL/i.test(text)) return "证书校验失败";
+  return text.length > 120 ? `${text.slice(0, 120)}…` : text;
+}
+
+// 把策略组（可能嵌套了时延优选等子组）解析为当前实际选中的节点。
+// $httpClient 的 node 参数在部分 Loon 版本里对嵌套策略组支持不稳定，直接给叶子节点更稳。
+function resolveRequestNode(name) {
+  let current = String(name || "").trim();
+  const seen = [];
+  for (let depth = 0; depth < 6 && current && seen.indexOf(current) < 0; depth += 1) {
+    seen.push(current);
+    try {
+      if (typeof $config === "undefined" || !$config || typeof $config.getSelectedPolicy !== "function") break;
+      const next = $config.getSelectedPolicy(current);
+      if (!next || typeof next !== "string" || next === current) break;
+      current = next;
+    } catch (_) {
+      break;
+    }
+  }
+  return current;
+}
+
 function requestOnce(method, options) {
   return new Promise((resolve, reject) => {
     const client = $httpClient[method.toLowerCase()];
@@ -52,28 +81,47 @@ function requestOnce(method, options) {
   });
 }
 
-// Loon 的 $httpClient 默认直连，直连 linux.do 会被拦证书或被 Cloudflare 挑战；
-// 先走 Safari 命中的兜底后备策略组，失败再退回默认路由。
-const REQUEST_MODES = [
-  { node: proxyNode || "兜底后备策略" },
-  {}
-];
+// Loon 的 $httpClient 默认直连，直连 linux.do 会被拦证书或被 Cloudflare 挑战。
+// 依次尝试：解析出的实际节点 → 策略组 → 默认路由；证书校验失败时再带 insecure 重试同一条路线。
+const preferredRoute = proxyNode || "兜底后备策略";
+const preferredNode = resolveRequestNode(preferredRoute);
+const REQUEST_MODES = [];
+(function buildRequestModes() {
+  const seen = [];
+  function add(label, options) {
+    const key = JSON.stringify(options);
+    if (seen.indexOf(key) >= 0) return;
+    seen.push(key);
+    REQUEST_MODES.push({ label, options });
+  }
+  add(`节点 ${preferredNode}`, { node: preferredNode });
+  if (preferredRoute !== preferredNode) add(`策略组 ${preferredRoute}`, { node: preferredRoute });
+  add(`策略 ${preferredRoute}`, { policy: preferredRoute });
+  add(`节点 ${preferredNode}（跳过证书校验）`, { node: preferredNode, insecure: true, "skip-cert-verify": true });
+  if (preferredRoute !== preferredNode) add(`策略组 ${preferredRoute}（跳过证书校验）`, { node: preferredRoute, insecure: true, "skip-cert-verify": true });
+  add("默认路由（跳过证书校验）", { insecure: true, "skip-cert-verify": true });
+})();
 let requestModeIndex = 0;
 
 async function request(method, options) {
   let lastError = null;
+  const failures = [];
   for (let i = requestModeIndex; i < REQUEST_MODES.length; i += 1) {
+    const mode = REQUEST_MODES[i];
     try {
-      const result = await requestOnce(method, Object.assign({}, options, REQUEST_MODES[i]));
+      const result = await requestOnce(method, Object.assign({}, options, mode.options));
+      if (i !== requestModeIndex) console.log(`[Linux.do] 请求已切换到备用方式：${mode.label}`);
       requestModeIndex = i;
-      if (i > 0) console.log(`[Linux.do] 请求已切换到备用路由：模式 ${i}`);
       return result;
     } catch (error) {
-      if (!isTlsError(error)) throw error;
+      if (isHttpRejection(error)) throw error;
       lastError = error;
+      const detail = briefError(error);
+      failures.push(`${mode.label}：${detail}`);
+      console.log(`[Linux.do] ${mode.label} 失败：${detail}`);
     }
   }
-  throw lastError || new Error("请求失败");
+  throw new Error(`所有请求方式均失败：${failures.join("；") || briefError(lastError || "请求失败")}`);
 }
 
 function headerValues(headers, target) {
