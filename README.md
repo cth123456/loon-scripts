@@ -203,14 +203,16 @@ https://{known Gaia gateway}/*/api/v1/deviceCloud/app/...
 ```text
 https://raw.githubusercontent.com/cth123456/loon-scripts/main/LinuxDO_Checkin.plugin
 linuxdo-cookie-compat.js    # 管抓：从 Safari 请求/响应配对保存 Cookie 与 UA，接住旋转的 _t
-linuxdo-checkin-compat.js   # 管运行：按打卡时间检查登录并读取主题
+linuxdo-checkin-router.js   # 管运行：按打卡时间检查登录并读取主题
 ```
 
 这是已在本人 iPhone 验证成功的本地兼容脚本的插件包装；仓库只发布包装配置，不上传 Cookie、浏览器会话或本地脚本正文。原始插件来自 [MyUI0/pic](https://github.com/MyUI0/pic/blob/main/scripts/LinuxDO_Checkin.lpx)。
 
-插件首页与定时入口使用 `linuxdo.svg`，取自 Linux.do 首页内嵌的官方站点图标；会话抓取和会话自动续期分别使用 Loon 内置的 `safari` 与 `arrow.triangle.2.circlepath` 图标。
+插件图标与定时入口使用 `LinuxDO_icon.png`（由 Linux.do 首页内嵌的官方站点图标转换的 128×128 PNG）；会话抓取使用 Loon 内置的 `safari` 图标。
 
-安装前，iCloud Loon 的 `Scripts/` 目录必须已有 `linuxdo-cookie-compat.js` 与 `linuxdo-checkin-compat.js`。仅导入远程插件不会下载这两个本地脚本；它不是独立安装包，新的设备需要先同步这两个文件。
+OpenMinds 插件图标与三个脚本入口使用 `OpenMinds_icon.png`，取自 OpenMinds 官网首页内嵌的官方 256×256 图标。两个插件的图标都通过 jsDelivr 固定提交地址引用，不依赖 GitHub Raw 的当前分支。
+
+安装前，iCloud Loon 的 `Scripts/` 目录必须已有 `linuxdo-cookie-compat.js` 与 `linuxdo-checkin-router.js`。仅导入远程插件不会下载这两个本地脚本；它不是独立安装包，新的设备需要先同步这两个文件。
 
 抓取脚本将同一 Safari 请求中的 Cookie 和 User-Agent 配对保存在 Loon 本地，忽略不含登录凭据的抓取结果，并接住 Safari 登录后的 `Set-Cookie`（request + response 两个钩子都指向同一个 `linuxdo-cookie-compat.js`）；每日保活脚本在自身请求响应里合并服务端旋转的新 `_t`，并在同一次运行中立刻用于后续请求，因此首次登录保存后无需每天打开网页抓取。两者复用相同存储键，切换包装不会清空已保存会话。Loon 3.5.1(983)+；打卡时间在插件参数里填写「打卡时间」cron 表达式（例如 08:15 填 15 8 * * *），默认每天 08:15、3 个主题、单帖 15 秒；只保留一个「Linux.do 定时保活」入口，需要手动执行时直接运行该入口即可，不受设定时间限制。
 
