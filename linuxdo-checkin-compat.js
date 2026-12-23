@@ -27,6 +27,7 @@ function request(method, options) {
         return;
       }
       const status = Number((response && (response.status || response.statusCode)) || 0);
+      persistRotatedToken(response);
       if (status === 403) {
         const headers = (response && response.headers) || {};
         const key = Object.keys(headers).find((name) => name.toLowerCase() === "cf-mitigated");
@@ -40,6 +41,22 @@ function request(method, options) {
       resolve({ status, headers: (response && response.headers) || {}, data: data || "" });
     });
   });
+}
+
+function persistRotatedToken(response) {
+  try {
+    const headers = (response && response.headers) || {};
+    const key = Object.keys(headers).find((n) => n.toLowerCase() === "set-cookie");
+    const m = String(headers[key] || "").match(/(?:^|[,;]\s*)_t=([^;,]+)/);
+    if (!m || !m[1]) return;
+    const session = JSON.parse($persistentStore.read(SESSION_KEY) || "null");
+    if (session && typeof session.cookie === "string") {
+      session.cookie = session.cookie.replace(/_t=[^;]+/, "_t=" + m[1]);
+      $persistentStore.write(JSON.stringify(session), SESSION_KEY);
+      $persistentStore.write(session.cookie, "linuxdo.cookie");
+      $persistentStore.write(m[1], "linuxdo.token");
+    }
+  } catch (_) {}
 }
 
 function json(data, label) {
