@@ -51,12 +51,11 @@ function requestOnce(method, options) {
   });
 }
 
-// TLS 证书校验失败时依次换路由/跳过校验重试，成功后记住可用方式。
+// Loon 的 $httpClient 默认直连，直连 linux.do 会被拦证书或被 Cloudflare 挑战；
+// 先走 Safari 命中的兜底后备策略组，失败再退回默认路由。
 const REQUEST_MODES = [
-  {},
-  { node: "DIRECT" },
-  { insecure: true, "skip-cert-verify": true },
-  { node: "DIRECT", insecure: true, "skip-cert-verify": true }
+  { node: "兜底后备策略" },
+  {}
 ];
 let requestModeIndex = 0;
 
@@ -66,7 +65,7 @@ async function request(method, options) {
     try {
       const result = await requestOnce(method, Object.assign({}, options, REQUEST_MODES[i]));
       requestModeIndex = i;
-      if (i > 0) console.log(`[Linux.do] TLS 证书校验失败后重试成功：模式 ${i}`);
+      if (i > 0) console.log(`[Linux.do] 请求已切换到备用路由：模式 ${i}`);
       return result;
     } catch (error) {
       if (!isTlsError(error)) throw error;
