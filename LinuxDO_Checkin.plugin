@@ -1,5 +1,5 @@
 #!name = Linux.do 每日保活（兼容版）
-#!desc = 配对保存 Safari 登录 Cookie 与浏览器标识，每日检查登录并读取主题；自动保存旋转后的登录令牌，无需每天打开网页。需要手动执行时直接运行下方定时保活入口即可。不自动点赞。需要 iCloud Loon/Scripts 中已安装的 linuxdo-cookie-compat.js 与 linuxdo-checkin-compat.js。
+#!desc = 配对保存 Safari 登录 Cookie 与浏览器标识，每天按设定的打卡时间检查登录并读取主题；自动保存旋转后的登录令牌，无需每天打开网页。打卡时间在插件参数里选择打卡小时（0–23）与打卡分钟。需要立即执行时直接运行下方定时保活入口即可，不受设定时间限制。不自动点赞。需要 iCloud Loon/Scripts 中已安装的 linuxdo-cookie-compat.js 与 linuxdo-checkin-compat.js。
 #!author = cth123456
 #!homepage = https://github.com/cth123456/loon-scripts
 #!icon = https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg
@@ -10,7 +10,8 @@
 #!type = normal
 
 [Argument]
-cronExpression = input,"15 8 * * *",tag=定时表达式,desc=默认每天 08:15 执行（按设备时区）
+checkinHour = select,8,0,1,2,3,4,5,6,7,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,type=number,tag=打卡小时,desc=每天自动打卡的小时（0–23，按设备时区），默认 8 点
+checkinMinute = select,15,0,5,10,20,25,30,35,40,45,50,55,type=number,tag=打卡分钟,desc=每天自动打卡的分钟（每 5 分钟一档），默认 15 分
 topicCount = select,3,5,10,type=number,tag=阅读主题数,desc=每次随机读取的主题数量
 readSeconds = select,15,30,60,type=number,tag=单帖阅读秒数,desc=上报给 Discourse 的近似阅读时间
 notify = switch,true,tag=结果通知,desc=执行后发送系统通知
@@ -19,7 +20,7 @@ captureNotify = switch,true,tag=会话抓取通知,desc=Cookie 或浏览器标�
 [Script]
 request if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do Safari 会话抓取", img_url="safari", timeout=10
 response if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do 会话自动续期", img_url="arrow.triangle.2.circlepath", timeout=10
-cron ${cronExpression} then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}}) with tag="Linux.do 定时保活（兼容版）", img_url="https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg", timeout=300
+cron ${checkinMinute} ${checkinHour} * * * then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}}) with tag="Linux.do 定时保活（兼容版）", img_url="https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg", timeout=300
 
 [Mitm]
 hostname = linux.do
