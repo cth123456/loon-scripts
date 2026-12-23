@@ -1,0 +1,20 @@
+#!name = Linux.do Cookie 抓取
+#!desc = 由 Safari 的 linux.do 请求自动配对保存 Cookie 与浏览器标识，并接住服务器旋转的新 _t，供「Linux.do 每日保活」定时运行使用。首次安装或会话失效时，在同一节点下用 Safari 登录 linux.do 并刷新首页，等待“Safari 会话已保存”通知。需要 iCloud Loon/Scripts 中已安装的 linuxdo-cookie-compat.js。
+#!author = cth123456
+#!homepage = https://github.com/cth123456/loon-scripts
+#!icon = https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!date = 2026-12-23
+#!tag = Linux.do,保活,Cookie
+#!type = normal
+
+[Argument]
+captureNotify = switch,true,tag=会话抓取通知,desc=Cookie 或浏览器标识更新时发送通知
+
+[Script]
+request if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do Safari 会话抓取", img_url="safari", timeout=10
+response if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do 会话自动续期", img_url="arrow.triangle.2.circlepath", timeout=10
+
+[Mitm]
+hostname = linux.do

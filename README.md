@@ -9,6 +9,7 @@
 | 文件 | 内容 | 建议策略 |
 | --- | --- | --- |
 | `rules/agentrouter.list` | AgentRouter 站点与 `/v1` API（含备用域名） | 固定单节点的手动组，**不要用 load-balance** |
+| `rules/huacloud-direct.list` | 花云订阅接口与上游订阅域名 | `DIRECT`，用于节点列表拉取 |
 | `rules/google-ai-focused.list` | Antigravity、Gemini、AI Studio、NotebookLM、Jules、Flow 及已知后端域名（50 条） | 能访问 Google AI 的策略组 |
 | `rules/chinatax.list` | 国家税务总局发票查验平台 | `DIRECT` |
 | `rules/cn-ads.list` | 腾讯/GDT 广告域名 | `DIRECT` |
@@ -195,23 +196,24 @@ https://{known Gaia gateway}/*/api/v1/deviceCloud/app/...
 
 进入考勤页即可观察配置和位置请求。采集日志时应避免不必要的最终打卡；若确实提交，应使用本人可控账号并确认插件只输出脱敏结构。排查结束后关闭插件，避免长期解密共享网关流量。该插件不能替代服务端位置、设备、时间窗、签名或人脸活体验证。
 
-## Linux.do 每日保活（兼容版）
+## Linux.do 每日保活
 
-插件地址：
+两个插件，各管一件事：
 
 ```text
-https://raw.githubusercontent.com/cth123456/loon-scripts/main/LinuxDO_Checkin.plugin
+LinuxDO_Cookie.plugin   # 只抓 Cookie：Safari 请求/响应自动配对保存会话与续期 _t
+LinuxDO_Daily.plugin    # 只跑每日保活：按打卡时间检查登录并读取主题
 ```
 
 这是已在本人 iPhone 验证成功的本地兼容脚本的插件包装；仓库只发布包装配置，不上传 Cookie、浏览器会话或本地脚本正文。原始插件来自 [MyUI0/pic](https://github.com/MyUI0/pic/blob/main/scripts/LinuxDO_Checkin.lpx)。
 
 插件首页与定时入口使用 `linuxdo.svg`，取自 Linux.do 首页内嵌的官方站点图标；会话抓取和会话自动续期分别使用 Loon 内置的 `safari` 与 `arrow.triangle.2.circlepath` 图标。
 
-安装前，iCloud Loon 的 `Scripts/` 目录必须已有 `linuxdo-cookie-compat.js` 与 `linuxdo-checkin-compat.js`。仅导入远程插件不会下载这两个本地脚本；它不是独立安装包，新的设备需要先同步这两个文件。
+安装前，iCloud Loon 的 `Scripts/` 目录必须已有 `linuxdo-cookie-compat.js` 与 `linuxdo-checkin-compat.js`。仅导入远程插件不会下载这两个本地脚本；它们不是独立安装包，新的设备需要先同步这两个文件。`LinuxDO_Cookie.plugin` 依赖 `linuxdo-cookie-compat.js`，`LinuxDO_Daily.plugin` 依赖 `linuxdo-checkin-compat.js`。
 
-兼容脚本将同一 Safari 请求中的 Cookie 和 User-Agent 配对保存在 Loon 本地，忽略不含登录凭据的抓取结果，并区分 Cloudflare 挑战与普通 403。插件同时监听请求和响应：Safari 登录后的 `Set-Cookie`、以及保活请求响应里服务端旋转的新 `_t` 都会立即合并回本地 Cookie，并在同一次运行中立刻用于后续请求，因此首次登录保存后无需每天打开网页抓取。插件复用相同存储键，切换包装不会清空已保存会话。Loon 3.5.1(983)+；打卡时间在插件参数里填写「打卡时间」cron 表达式（例如 08:15 填 15 8 * * *），默认每天 08:15、3 个主题、单帖 15 秒；只保留一个「Linux.do 定时保活（兼容版）」入口，需要手动执行时直接运行该入口即可，不受设定时间限制。
+抓取插件将同一 Safari 请求中的 Cookie 和 User-Agent 配对保存在 Loon 本地，忽略不含登录凭据的抓取结果，并接住 Safari 登录后的 `Set-Cookie`；每日保活脚本在自身请求响应里合并服务端旋转的新 `_t`，并在同一次运行中立刻用于后续请求，因此首次登录保存后无需每天打开网页抓取。两者复用相同存储键，切换包装不会清空已保存会话。Loon 3.5.1(983)+；打卡时间在 `LinuxDO_Daily.plugin` 参数里填写「打卡时间」cron 表达式（例如 08:15 填 15 8 * * *），默认每天 08:15、3 个主题、单帖 15 秒；只保留一个「Linux.do 定时保活」入口，需要手动执行时直接运行该入口即可，不受设定时间限制。
 
-从主配置脚本迁移时，启用本插件并移除原来的三条 Linux.do Script，停用原始远程插件，避免定时任务重复运行。MitM 的 `linux.do` 由本插件声明。首次安装或会话彻底失效时，在同一节点下用 Safari 登录一次并刷新首页，等待「Safari 会话已保存」通知；之后由每日保活自动轮换并保存令牌，无需每天打开网页。
+从主配置脚本迁移时，同时启用两个插件并移除原来的三条 Linux.do Script，停用原始远程插件，避免定时任务重复运行。MitM 的 `linux.do` 由 `LinuxDO_Cookie.plugin` 声明。首次安装或会话彻底失效时，在同一节点下用 Safari 登录一次并刷新首页，等待「Safari 会话已保存」通知；之后由每日保活自动轮换并保存令牌，无需每天打开网页。
 
 验证：2026-12-08 用户确认本地兼容脚本在 iPhone 成功；离线检查覆盖会话配对、无登录凭据请求不覆盖、响应 `Set-Cookie` 捕获、同轮 `_t` 轮换即时生效、Cookie 合并与过期处理、缺失存储、403 分类与完整模拟流程。插件包装另做参数绑定、依赖文件和远程下载比对；包装本身仍需手机同步加载后确认。
 
