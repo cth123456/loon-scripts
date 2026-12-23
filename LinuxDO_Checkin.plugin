@@ -1,5 +1,5 @@
 #!name = Linux.do 每日保活（兼容版）
-#!desc = 配对保存 Safari 登录 Cookie 与浏览器标识，每日检查登录并读取主题；自动保存旋转后的登录令牌，无需每天打开网页。不自动点赞。需要 iCloud Loon/Scripts 中已安装的 linuxdo-cookie-compat.js 与 linuxdo-checkin-compat.js。
+#!desc = 配对保存 Safari 登录 Cookie 与浏览器标识，每日检查登录并读取主题；自动保存旋转后的登录令牌，无需每天打开网页。需要手动执行时直接运行下方定时保活入口即可。不自动点赞。需要 iCloud Loon/Scripts 中已安装的 linuxdo-cookie-compat.js 与 linuxdo-checkin-compat.js。
 #!author = cth123456
 #!homepage = https://github.com/cth123456/loon-scripts
 #!icon = https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg
@@ -20,7 +20,6 @@ captureNotify = switch,true,tag=会话抓取通知,desc=Cookie 或浏览器标�
 request if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do Safari 会话抓取", img_url="safari", timeout=10
 response if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do 会话自动续期", img_url="arrow.triangle.2.circlepath", timeout=10
 cron ${cronExpression} then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}}) with tag="Linux.do 定时保活（兼容版）", img_url="https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg", timeout=300
-generic then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}}) with tag="Linux.do 手动保活（兼容版）", img_url="checkmark.circle.fill", timeout=300
 
 [Mitm]
 hostname = linux.do
