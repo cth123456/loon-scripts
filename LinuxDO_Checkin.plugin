@@ -1,5 +1,5 @@
 #!name = Linux.do 每日保活
-#!desc = 插件内含两个脚本：linuxdo-cookie-compat.js 负责从 Safari 配对保存 Cookie 与浏览器标识并接住旋转的 _t；linuxdo-checkin-compat.js 负责每天按设定时刻检查登录并读取主题，无需每天打开网页。打卡时间在插件参数里填写「打卡时间」cron 表达式（例如 08:15 填 15 8 * * *）。需要立即执行时直接运行下方定时保活入口即可，不受设定时间限制。不自动点赞。需要 iCloud Loon/Scripts 中已安装 linuxdo-cookie-compat.js 与 linuxdo-checkin-compat.js。
+#!desc = 插件内含两个脚本：linuxdo-cookie-compat.js 负责抓取并续期 Safari 会话，linuxdo-checkin-compat.js 负责每天按打卡时间检查登录并读取主题；不自动点赞。需要 iCloud Loon/Scripts 中已安装这两个脚本。
 #!author = cth123456
 #!homepage = https://github.com/cth123456/loon-scripts
 #!icon = https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg
@@ -10,7 +10,7 @@
 #!type = normal
 
 [Argument]
-checkinTime = input,"15 8 * * *",tag=打卡时间,desc=每天自动打卡时刻，格式「分 时 日 月 周」。08:15 填 15 8 * * *，20:00 填 0 20 * * *（按设备时区）
+cronExpression = input,"15 8 * * *",tag=打卡时间,desc=每天自动打卡时刻，格式「分 时 日 月 周」。08:15 填 15 8 * * *，20:00 填 0 20 * * *（按设备时区）
 topicCount = select,3,5,10,type=number,tag=阅读主题数,desc=每次随机读取的主题数量
 readSeconds = select,15,30,60,type=number,tag=单帖阅读秒数,desc=上报给 Discourse 的近似阅读时间
 notify = switch,true,tag=结果通知,desc=执行后发送系统通知
@@ -19,7 +19,7 @@ captureNotify = switch,true,tag=会话抓取通知,desc=Cookie 或浏览器标�
 [Script]
 request if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do Safari 会话抓取", img_url="safari", timeout=10
 response if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do 会话自动续期", img_url="arrow.triangle.2.circlepath", timeout=10
-cron ${checkinTime} then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}}) with tag="Linux.do 定时保活", img_url="https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg", timeout=300
+cron ${cronExpression} then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}}) with tag="Linux.do 定时保活", img_url="https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg", timeout=300
 
 [Mitm]
 hostname = linux.do
