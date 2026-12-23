@@ -17,8 +17,7 @@ notify = switch,true,tag=结果通知,desc=执行后发送系统通知
 captureNotify = switch,true,tag=会话抓取通知,desc=Cookie 或浏览器标识更新时发送通知
 
 [Script]
-request if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do Safari 会话抓取", img_url="safari", timeout=10
-response if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do 会话自动续期", img_url="arrow.triangle.2.circlepath", timeout=10
+response if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do 会话抓取与续期", img_url="safari", timeout=10
 cron ${cronExpression} then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}}) with tag="Linux.do 定时保活（兼容版）", img_url="https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg", timeout=300
 
 [Mitm]
