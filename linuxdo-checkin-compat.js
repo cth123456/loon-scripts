@@ -1,7 +1,11 @@
 const BASE_URL = "https://linux.do";
 // Local compatibility patch of MyUI0/pic/scripts/linuxdo-checkin.js; 2026-12-08.
 const SESSION_KEY = "linuxdo.browserContext";
+const COOKIE_KEY = "linuxdo.cookie";
+const TOKEN_KEY = "linuxdo.token";
+const DEFAULT_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 let browserUserAgent = "";
+let currentCookie = "";
 
 const args = typeof $argument === "object" && $argument ? $argument : {};
 const topicCount = clamp(parseInt(args.topicCount || "3", 10), 1, 10);
@@ -27,7 +31,7 @@ function request(method, options) {
         return;
       }
       const status = Number((response && (response.status || response.statusCode)) || 0);
-      persistRotatedToken(response);
+      persistResponseCookies(response, options.url);
       if (status === 403) {
         const headers = (response && response.headers) || {};
         const key = Object.keys(headers).find((name) => name.toLowerCase() === "cf-mitigated");
@@ -43,19 +47,81 @@ function request(method, options) {
   });
 }
 
-function persistRotatedToken(response) {
-  try {
-    const headers = (response && response.headers) || {};
-    const key = Object.keys(headers).find((n) => n.toLowerCase() === "set-cookie");
-    const m = String(headers[key] || "").match(/(?:^|[,;]\s*)_t=([^;,]+)/);
-    if (!m || !m[1]) return;
-    const session = JSON.parse($persistentStore.read(SESSION_KEY) || "null");
-    if (session && typeof session.cookie === "string") {
-      session.cookie = session.cookie.replace(/_t=[^;]+/, "_t=" + m[1]);
-      $persistentStore.write(JSON.stringify(session), SESSION_KEY);
-      $persistentStore.write(session.cookie, "linuxdo.cookie");
-      $persistentStore.write(m[1], "linuxdo.token");
+function headerValues(headers, target) {
+  if (!headers) return [];
+  const values = [];
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() !== target) continue;
+    const value = headers[key];
+    if (Array.isArray(value)) {
+      value.forEach((item) => values.push(String(item || "")));
+    } else if (value !== undefined && value !== null) {
+      values.push(String(value));
     }
+  }
+  return values;
+}
+
+function setCookie(cookie, name, value) {
+  const parts = String(cookie || "").split(";").map((part) => part.trim()).filter(Boolean);
+  const result = [];
+  let replaced = false;
+  for (const part of parts) {
+    const index = part.indexOf("=");
+    const key = index >= 0 ? part.slice(0, index).trim() : part;
+    if (key === name) {
+      if (value !== null && !replaced) result.push(`${name}=${value}`);
+      replaced = true;
+    } else {
+      result.push(part);
+    }
+  }
+  if (value !== null && !replaced) result.push(`${name}=${value}`);
+  return result.join("; ");
+}
+
+function mergeSetCookie(cookie, headerValue) {
+  let merged = cookie || "";
+  for (const raw of String(headerValue || "").split(/\r?\n/)) {
+    const segments = raw.split(/,\s*(?=[!#$%&'*+\-.^_`|~0-9A-Za-z]+=)/);
+    for (const segment of segments) {
+      const first = segment.split(";")[0].trim();
+      const index = first.indexOf("=");
+      if (index <= 0) continue;
+      const name = first.slice(0, index).trim();
+      const value = first.slice(index + 1).trim();
+      if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(name)) continue;
+      const expired = /(?:^|;)\s*max-age\s*=\s*0(?:$|;)/i.test(segment)
+        || /(?:^|;)\s*expires\s*=\s*thu,\s*01\s+jan\s+1970/i.test(segment);
+      merged = setCookie(merged, name, expired ? null : value);
+    }
+  }
+  return merged;
+}
+
+function persistResponseCookies(response, requestUrl) {
+  try {
+    if (!/^https:\/\/linux\.do(?::\d+)?\//i.test(String(requestUrl || ""))) return;
+    const values = headerValues(response && response.headers, "set-cookie");
+    if (!values.length) return;
+    let merged = currentCookie;
+    values.forEach((value) => { merged = mergeSetCookie(merged, value); });
+    const token = (merged.match(/(?:^|;\s*)_t=([^;]+)/) || [])[1];
+    if (!token) return;
+    currentCookie = merged;
+    let session = null;
+    try {
+      session = JSON.parse($persistentStore.read(SESSION_KEY) || "null");
+    } catch (_) {}
+    if (!session || typeof session !== "object") session = {};
+    session.cookie = merged;
+    if (typeof session.userAgent !== "string" || !session.userAgent) {
+      session.userAgent = browserUserAgent || DEFAULT_UA;
+    }
+    $persistentStore.write(JSON.stringify(session), SESSION_KEY);
+    $persistentStore.write(merged, COOKIE_KEY);
+    $persistentStore.write(token, TOKEN_KEY);
+    browserUserAgent = session.userAgent;
   } catch (_) {}
 }
 
@@ -104,11 +170,11 @@ function decodeHtml(text) {
     .trim();
 }
 
-async function getCurrentUser(cookie) {
+async function getCurrentUser() {
   const response = await request("get", {
     url: `${BASE_URL}/session/current.json`,
     timeout: 15000,
-    headers: commonHeaders(cookie),
+    headers: commonHeaders(currentCookie),
     "auto-cookie": false
   });
   if (response.status !== 200) {
@@ -122,11 +188,11 @@ async function getCurrentUser(cookie) {
   return user;
 }
 
-async function getCsrf(cookie) {
+async function getCsrf() {
   const response = await request("get", {
     url: `${BASE_URL}/session/csrf`,
     timeout: 15000,
-    headers: commonHeaders(cookie),
+    headers: commonHeaders(currentCookie),
     "auto-cookie": false
   });
   if (response.status !== 200) throw new Error(`获取 CSRF 失败（HTTP ${response.status}）`);
@@ -135,11 +201,11 @@ async function getCsrf(cookie) {
   return data.csrf;
 }
 
-async function getLatestTopics(cookie) {
+async function getLatestTopics() {
   const response = await request("get", {
     url: `${BASE_URL}/latest.json?order=default`,
     timeout: 20000,
-    headers: commonHeaders(cookie),
+    headers: commonHeaders(currentCookie),
     "auto-cookie": false
   });
   if (response.status !== 200) throw new Error(`获取主题列表失败（HTTP ${response.status}）`);
@@ -149,13 +215,13 @@ async function getLatestTopics(cookie) {
   return topics.filter((topic) => topic && topic.id && !topic.archived);
 }
 
-async function visitTopic(cookie, csrf, topic) {
+async function visitTopic(csrf, topic) {
   const slug = topic.slug || "topic";
   const url = `${BASE_URL}/t/${encodeURIComponent(slug)}/${topic.id}.json?track_visit=true&forceLoad=true`;
   const response = await request("get", {
     url,
     timeout: 20000,
-    headers: commonHeaders(cookie),
+    headers: commonHeaders(currentCookie),
     "auto-cookie": false
   });
   if (response.status !== 200) throw new Error(`读取主题 ${topic.id} 失败（HTTP ${response.status}）`);
@@ -174,7 +240,7 @@ async function visitTopic(cookie, csrf, topic) {
   const timingResponse = await request("post", {
     url: `${BASE_URL}/topics/timings`,
     timeout: 15000,
-    headers: Object.assign(commonHeaders(cookie), {
+    headers: Object.assign(commonHeaders(currentCookie), {
       "Content-Type": "application/json; charset=UTF-8",
       Origin: BASE_URL,
       "X-CSRF-Token": csrf
@@ -193,14 +259,14 @@ async function visitTopic(cookie, csrf, topic) {
   return decodeHtml(topic.title || detail.title || `主题 ${topic.id}`);
 }
 
-async function getConnectSummary(cookie) {
+async function getConnectSummary() {
   try {
     const response = await request("get", {
       url: "https://connect.linux.do/",
       timeout: 15000,
       headers: {
         Accept: "text/html,application/xhtml+xml",
-        Cookie: cookie,
+        Cookie: currentCookie,
         "User-Agent": browserUserAgent
       },
       "auto-cookie": false
@@ -230,22 +296,29 @@ async function main() {
   } catch (_) {
     throw new Error("保存的浏览器会话无效，请在 Safari 刷新 linux.do 首页重新抓取");
   }
+  if ((!session || typeof session.cookie !== "string" || typeof session.userAgent !== "string"
+      || !/(?:^|;\s*)_t=[^;]+/.test(session.cookie) || !session.userAgent)
+      && $persistentStore.read(COOKIE_KEY)) {
+    session = { cookie: $persistentStore.read(COOKIE_KEY), userAgent: DEFAULT_UA };
+  }
   if (!session || typeof session.cookie !== "string" || typeof session.userAgent !== "string"
       || !/(?:^|;\s*)_t=[^;]+/.test(session.cookie) || !session.userAgent) {
     throw new Error("尚未保存兼容版会话：请启用 MitM，在 Safari 登录 linux.do 并刷新首页，等待“Safari 会话已保存”通知");
   }
-  const cookie = session.cookie;
+  currentCookie = session.cookie;
   browserUserAgent = session.userAgent;
+  $persistentStore.write(JSON.stringify(session), SESSION_KEY);
+  const initialCookie = currentCookie;
 
-  const user = await getCurrentUser(cookie);
-  const csrf = await getCsrf(cookie);
-  const topics = shuffle(await getLatestTopics(cookie)).slice(0, topicCount);
+  const user = await getCurrentUser();
+  const csrf = await getCsrf();
+  const topics = shuffle(await getLatestTopics()).slice(0, topicCount);
   const successes = [];
   const failures = [];
 
   for (const topic of topics) {
     try {
-      const title = await visitTopic(cookie, csrf, topic);
+      const title = await visitTopic(csrf, topic);
       successes.push(title);
     } catch (error) {
       failures.push(String(error.message || error));
@@ -253,11 +326,12 @@ async function main() {
     await sleep(800 + Math.floor(Math.random() * 1200));
   }
 
-  const connect = await getConnectSummary(cookie);
+  const connect = await getConnectSummary();
   const lines = [
     `账号：${user.username}`,
     `主题：成功 ${successes.length}/${topics.length}`
   ];
+  if (currentCookie !== initialCookie) lines.push("会话：已自动续期");
   if (connect) lines.push(`Connect：${connect}`);
   if (failures.length) lines.push(`异常：${failures[0]}`);
 

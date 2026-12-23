@@ -205,15 +205,15 @@ https://raw.githubusercontent.com/cth123456/loon-scripts/main/LinuxDO_Checkin.pl
 
 这是已在本人 iPhone 验证成功的本地兼容脚本的插件包装；仓库只发布包装配置，不上传 Cookie、浏览器会话或本地脚本正文。原始插件来自 [MyUI0/pic](https://github.com/MyUI0/pic/blob/main/scripts/LinuxDO_Checkin.lpx)。
 
-插件首页与定时入口使用 `linuxdo.svg`，取自 Linux.do 首页内嵌的官方站点图标；会话抓取和手动入口分别使用 Loon 内置的 `safari` 与 `checkmark.circle.fill` 图标。
+插件首页与定时入口使用 `linuxdo.svg`，取自 Linux.do 首页内嵌的官方站点图标；会话抓取、会话自动续期和手动入口分别使用 Loon 内置的 `safari`、`arrow.triangle.2.circlepath` 与 `checkmark.circle.fill` 图标。
 
 安装前，iCloud Loon 的 `Scripts/` 目录必须已有 `linuxdo-cookie-compat.js` 与 `linuxdo-checkin-compat.js`。仅导入远程插件不会下载这两个本地脚本；它不是独立安装包，新的设备需要先同步这两个文件。
 
-兼容脚本将同一 Safari 请求中的 Cookie 和 User-Agent 配对保存在 Loon 本地，忽略不含登录凭据的抓取结果，并区分 Cloudflare 挑战与普通 403。插件复用相同存储键，切换包装不会清空已保存会话。Loon 3.5.1(983)+；默认每天 08:15、3 个主题、单帖 15 秒，插件参数可调整，并有独立的「Linux.do 手动保活（兼容版）」入口。
+兼容脚本将同一 Safari 请求中的 Cookie 和 User-Agent 配对保存在 Loon 本地，忽略不含登录凭据的抓取结果，并区分 Cloudflare 挑战与普通 403。插件同时监听请求和响应：Safari 登录后的 `Set-Cookie`、以及保活请求响应里服务端旋转的新 `_t` 都会立即合并回本地 Cookie，并在同一次运行中立刻用于后续请求，因此首次登录保存后无需每天打开网页抓取。插件复用相同存储键，切换包装不会清空已保存会话。Loon 3.5.1(983)+；默认每天 08:15、3 个主题、单帖 15 秒，插件参数可调整，并有独立的「Linux.do 手动保活（兼容版）」入口。
 
-从主配置脚本迁移时，启用本插件并移除原来的三条 Linux.do Script，停用原始远程插件，避免定时任务重复运行。MitM 的 `linux.do` 由本插件声明。Cookie 失效时，在同一节点下用 Safari 登录并刷新首页，等待「Safari 会话已保存」通知。
+从主配置脚本迁移时，启用本插件并移除原来的三条 Linux.do Script，停用原始远程插件，避免定时任务重复运行。MitM 的 `linux.do` 由本插件声明。首次安装或会话彻底失效时，在同一节点下用 Safari 登录一次并刷新首页，等待「Safari 会话已保存」通知；之后由每日保活自动轮换并保存令牌，无需每天打开网页。
 
-验证：2026-12-08 用户确认本地兼容脚本在 iPhone 成功；离线检查覆盖会话配对、无登录凭据请求不覆盖、缺失存储、403 分类与完整模拟流程。插件包装另做参数绑定、依赖文件和远程下载比对；包装本身仍需手机同步加载后确认。
+验证：2026-12-08 用户确认本地兼容脚本在 iPhone 成功；离线检查覆盖会话配对、无登录凭据请求不覆盖、响应 `Set-Cookie` 捕获、同轮 `_t` 轮换即时生效、Cookie 合并与过期处理、缺失存储、403 分类与完整模拟流程。插件包装另做参数绑定、依赖文件和远程下载比对；包装本身仍需手机同步加载后确认。
 
 ## AgentRouter 自动签到插件
 
