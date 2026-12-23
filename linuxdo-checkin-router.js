@@ -1,5 +1,6 @@
 const BASE_URL = "https://linux.do";
 // Local compatibility patch of MyUI0/pic/scripts/linuxdo-checkin.js; 2026-12-08.
+const SCRIPT_VERSION = "router-v1";
 const SESSION_KEY = "linuxdo.browserContext";
 const COOKIE_KEY = "linuxdo.cookie";
 const TOKEN_KEY = "linuxdo.token";
@@ -12,6 +13,7 @@ const topicCount = clamp(parseInt(args.topicCount || "3", 10), 1, 10);
 const readSeconds = clamp(parseInt(args.readSeconds || "15", 10), 5, 120);
 const notifyEnabled = String(args.notify === undefined ? "true" : args.notify).toLowerCase() !== "false";
 const proxyNode = String(args.proxyNode || "").trim();
+console.log(`[Linux.do] 保活脚本已启动（${SCRIPT_VERSION}）`);
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
