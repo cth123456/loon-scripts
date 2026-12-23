@@ -11,6 +11,7 @@ const args = typeof $argument === "object" && $argument ? $argument : {};
 const topicCount = clamp(parseInt(args.topicCount || "3", 10), 1, 10);
 const readSeconds = clamp(parseInt(args.readSeconds || "15", 10), 5, 120);
 const notifyEnabled = String(args.notify === undefined ? "true" : args.notify).toLowerCase() !== "false";
+const proxyNode = String(args.proxyNode || "").trim();
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
@@ -54,7 +55,7 @@ function requestOnce(method, options) {
 // Loon 的 $httpClient 默认直连，直连 linux.do 会被拦证书或被 Cloudflare 挑战；
 // 先走 Safari 命中的兜底后备策略组，失败再退回默认路由。
 const REQUEST_MODES = [
-  { node: "兜底后备策略" },
+  { node: proxyNode || "兜底后备策略" },
   {}
 ];
 let requestModeIndex = 0;

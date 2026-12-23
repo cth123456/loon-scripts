@@ -15,10 +15,11 @@ topicCount = select,3,5,10,type=number,tag=阅读主题数,desc=每次随机读�
 readSeconds = select,15,30,60,type=number,tag=单帖阅读秒数,desc=上报给 Discourse 的近似阅读时间
 notify = switch,true,tag=结果通知,desc=执行后发送系统通知
 captureNotify = switch,true,tag=会话抓取通知,desc=Cookie 或浏览器标识更新时发送通知
+proxyNode = input,"",tag=节点或策略组,desc=保活请求走的策略组或节点名，留空默认用兜底后备策略
 
 [Script]
 response if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do 会话抓取与续期", img_url="safari", timeout=10
-cron ${cronExpression} then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}}) with tag="Linux.do 定时保活（兼容版）", img_url="https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg", timeout=300
+cron ${cronExpression} then script("linuxdo-checkin-compat.js", {${topicCount}, ${readSeconds}, ${notify}, ${proxyNode}}) with tag="Linux.do 定时保活（兼容版）", img_url="https://raw.githubusercontent.com/cth123456/loon-scripts/main/linuxdo.svg", timeout=300
 
 [Mitm]
 hostname = linux.do
