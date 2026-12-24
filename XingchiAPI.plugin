@@ -1,0 +1,18 @@
+#!name=星驰API 每日签到
+#!desc=每天自动签到领 300 额度。首次配对：保持 Loon 运行，在 Safari 无痕窗口用邮箱密码登录星驰API一次，插件自动保存登录态（用 Linux.do 登录的，打开 dashboard 也会先抓到短期登录态，长期建议邮箱登录配对）。默认每天 0、8、20 点 05 分检查，签到成功后当天不再重复；「星驰API 手动签到」立即执行并显示结果。脚本远程引用本仓库，更新自动同步。
+#!author=cth123456
+#!homepage=https://xingchiapi.com/dashboard
+#!icon=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Proxy.png
+#!date=2026-12-24
+#!input = 签到小时[北京时间，如 0,8,20]
+#!input = 指定节点或策略组[可留空]
+#!input = refresh_token[可留空，配对失败时填]
+
+[Script]
+http-response ^https:\/\/xingchiapi\.com\/api\/v1\/auth\/(login|login\/2fa|refresh)$ script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/main/xingchi-checkin.js,tag="星驰API 登录配对",requires-body=true,timeout=10,enable=true,argument="capture",img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Proxy.png
+http-request ^https:\/\/xingchiapi\.com\/api\/v1\/(user|auth\/me) script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/main/xingchi-checkin.js,tag="星驰API 登录态抓取",requires-body=false,timeout=10,enable=true,argument="capture-access",img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Proxy.png
+cron "5 * * * *" script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/main/xingchi-checkin.js,tag="星驰API 定时签到",timeout=120,enable=true,argument="scheduled",img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Proxy.png
+generic script-path=https://raw.githubusercontent.com/cth123456/loon-scripts/main/xingchi-checkin.js,tag="星驰API 手动签到",timeout=120,enable=true,argument="manual",img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Proxy.png
+
+[Mitm]
+hostname = xingchiapi.com
