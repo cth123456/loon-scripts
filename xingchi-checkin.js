@@ -23,11 +23,33 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/6
 const SESSION_KEY = "xingchi.daily.session";
 const LOCK_KEY = "xingchi.daily.lock";
 const NOTICE_KEY = "xingchi.daily.notice";
-const FIELD_HOURS = "签到小时[北京时间，如 0,8,20]";
 const FIELD_NODE = "指定节点或策略组[可留空]";
 const FIELD_REFRESH = "refresh_token[可留空，配对失败时填]";
-const ARGUMENT = typeof $argument !== "undefined" ? String($argument) : "";
-const MANUAL = ARGUMENT === "manual" || ARGUMENT === "";
+// 插件结构统一为两个脚本：一个负责抓登录态，一个负责定时运行。
+// 运行脚本不另设手动入口，需要手动时点进定时脚本右上角运行，
+// 靠 cron 表达式判断这次是定时触发还是手动运行。
+const ARGUMENT = typeof $argument !== "undefined" ? $argument : null;
+const PARAMS = ARGUMENT && typeof ARGUMENT === "object" ? ARGUMENT : {};
+const NOTIFY = PARAMS.notify !== false;
+
+function isScheduledRun() {
+  const fields = String(PARAMS.cronExpression || "").trim().split(/\s+/);
+  if (fields.length !== 5) return false;
+  const now = new Date();
+  function matches(field, value) {
+    return field.split(",").some((part) => {
+      if (part === "*") return true;
+      const step = part.match(/^\*\/(\d+)$/);
+      if (step) return value % Number(step[1]) === 0;
+      const range = part.match(/^(\d+)-(\d+)$/);
+      if (range) return value >= Number(range[1]) && value <= Number(range[2]);
+      return Number(part) === value;
+    });
+  }
+  return matches(fields[0], now.getMinutes()) && matches(fields[1], now.getHours());
+}
+
+const MANUAL = !isScheduledRun();
 let lockKey = "";
 
 function read(key) {
@@ -54,24 +76,9 @@ function chinaDay() {
   return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
-function beijingHour() {
-  return new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCHours();
-}
-
-function scheduledHours() {
-  const configured = read(FIELD_HOURS);
-  const hours = configured
-    ? configured.split(/[,，\s]+/).map((part) => {
-        const hour = Number(part.trim());
-        return Number.isInteger(hour) && hour >= 0 && hour < 24 ? hour : -1;
-      }).filter((hour) => hour >= 0)
-    : [];
-  return hours.length ? hours : [0, 8, 20];
-}
-
 function report(message, notify) {
   console.log("[星驰API 签到] " + message);
-  if (notify) {
+  if (notify && NOTIFY) {
     try {
       $notification.post("星驰API 每日签到", "", message, SITE + "/dashboard");
     } catch (e) {}
@@ -112,7 +119,7 @@ function captureLoginResponse() {
       accessCapturedAt: Date.now()
     });
     if (before.refreshToken !== data.refresh_token) {
-      report("已保存网页登录会话，可以运行「星驰API 手动签到」", true);
+      report("已保存网页登录会话，点进「星驰API 每日签到」脚本右上角运行即可签到", true);
     }
   } catch (e) {
     report("保存网页登录会话失败，请检查 Loon 本地存储", true);
@@ -160,7 +167,7 @@ function request(method, path, accessToken, payload) {
       Referer: SITE + "/dashboard"
     }
   };
-  const node = read(FIELD_NODE);
+  const node = String(PARAMS.proxyNode || "").trim() || read(FIELD_NODE);
   if (node) options.node = node;
   if (accessToken) options.headers.Authorization = "Bearer " + accessToken;
   if (payload) {
@@ -209,7 +216,7 @@ async function refreshWith(refreshToken) {
 
 async function obtainAccessToken() {
   const session = loadSession();
-  const manualRefresh = read(FIELD_REFRESH);
+  const manualRefresh = String(PARAMS.refreshToken || "").trim() || read(FIELD_REFRESH);
   const candidates = [];
   if (validToken(session.refreshToken)) candidates.push(session.refreshToken);
   if (validToken(manualRefresh) && manualRefresh !== session.refreshToken) {
@@ -250,13 +257,9 @@ async function fetchBalance(accessToken) {
 }
 
 async function run() {
-  if (!MANUAL && ARGUMENT !== "scheduled") {
-    return report("请从插件中的定时或手动入口运行", true);
-  }
   const day = chinaDay();
-  if (!MANUAL) {
-    if (loadSession().claimedDay === day) return;
-    if (scheduledHours().indexOf(beijingHour()) < 0) return;
+  if (!MANUAL && loadSession().claimedDay === day) {
+    return report("今日已签到，定时检查跳过", false);
   }
 
   const now = Date.now();
@@ -320,9 +323,13 @@ async function run() {
 }
 
 if (ARGUMENT === "capture") {
-  captureLoginResponse();
-} else if (ARGUMENT === "capture-access") {
-  captureAccessToken();
+  // 抓取脚本一个入口两件事：登录/刷新响应里抓 refresh_token，
+  // 普通接口请求头里抓短期 access_token。
+  if (/\/api\/v1\/auth\/(login|login\/2fa|refresh)$/.test(($request && $request.url) || "")) {
+    captureLoginResponse();
+  } else {
+    captureAccessToken();
+  }
 } else {
   run()
     .catch((e) => report(String(e && e.message ? e.message : e), true))
