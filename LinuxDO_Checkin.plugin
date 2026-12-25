@@ -23,3 +23,4 @@ cron ${cronExpression} then script("linuxdo-checkin-runner.js", {${topicCount}, 
 
 [Mitm]
 hostname = linux.do
+skip-server-cert-verify = true
