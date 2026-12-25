@@ -1,11 +1,11 @@
 #!name = Linux.do 每日保活（兼容版）
-#!desc = 配对保存 Safari 登录 Cookie 与浏览器标识，每日检查登录并读取主题；自动保存旋转后的登录令牌，无需每天打开网页。需要手动执行时直接运行下方定时保活入口即可。不自动点赞。需要 iCloud Loon/Scripts 中已安装的 linuxdo-cookie-compat.js 与 linuxdo-checkin-router.js。
+#!desc = 首次用 Safari 无痕窗口登录 linux.do 配对专用会话，主 Safari 可继续独立登录，互不顶号；每日检查登录并读取主题，自动续期专用令牌。需要手动执行时直接运行下方定时保活入口即可。不自动点赞。需要 iCloud Loon/Scripts 中已安装的 linuxdo-cookie-session.js 与 linuxdo-checkin-runner.js。
 #!author = cth123456
 #!homepage = https://github.com/cth123456/loon-scripts
 #!icon = https://fastly.jsdelivr.net/gh/cth123456/loon-scripts@2c0ffd83471dd91241e2672c3f2cc1616608d549/LinuxDO_icon.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
-#!date = 2026-12-23
+#!date = 2026-12-25
 #!tag = Linux.do,保活
 #!type = normal
 
@@ -14,12 +14,12 @@ cronExpression = input,"15 8 * * *",tag=定时表达式,desc=默认每天 08:15 
 topicCount = select,3,5,10,type=number,tag=阅读主题数,desc=每次随机读取的主题数量
 readSeconds = select,15,30,60,type=number,tag=单帖阅读秒数,desc=上报给 Discourse 的近似阅读时间
 notify = switch,true,tag=结果通知,desc=执行后发送系统通知
-captureNotify = switch,true,tag=会话抓取通知,desc=Cookie 或浏览器标识更新时发送通知
+captureNotify = switch,true,tag=专用会话通知,desc=专用会话保存或更新时发送通知
 proxyNode = input,"",tag=节点或策略组,desc=保活请求走的策略组或节点名，留空默认用兜底后备策略
 
 [Script]
-response if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-compat.js", {${captureNotify}}) with tag="Linux.do 会话抓取与续期", img_url="safari", timeout=10
-cron ${cronExpression} then script("linuxdo-checkin-router.js", {${topicCount}, ${readSeconds}, ${notify}, ${proxyNode}}) with tag="Linux.do 定时保活（兼容版）", img_url="https://fastly.jsdelivr.net/gh/cth123456/loon-scripts@2c0ffd83471dd91241e2672c3f2cc1616608d549/LinuxDO_icon.png", timeout=300
+response if ${url} ~= /^https:\/\/linux\.do\//i then script("linuxdo-cookie-session.js", {${captureNotify}}) with tag="Linux.do 专用会话抓取", img_url="safari", timeout=10
+cron ${cronExpression} then script("linuxdo-checkin-runner.js", {${topicCount}, ${readSeconds}, ${notify}, ${proxyNode}}) with tag="Linux.do 定时保活（兼容版）", img_url="https://fastly.jsdelivr.net/gh/cth123456/loon-scripts@2c0ffd83471dd91241e2672c3f2cc1616608d549/LinuxDO_icon.png", timeout=300
 
 [Mitm]
 hostname = linux.do

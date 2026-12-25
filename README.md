@@ -202,8 +202,8 @@ https://{known Gaia gateway}/*/api/v1/deviceCloud/app/...
 
 ```text
 https://raw.githubusercontent.com/cth123456/loon-scripts/main/LinuxDO_Checkin.plugin
-linuxdo-cookie-compat.js    # 管抓：从 Safari 请求/响应配对保存 Cookie 与 UA，接住旋转的 _t
-linuxdo-checkin-router.js   # 管运行：按打卡时间检查登录并读取主题
+linuxdo-cookie-session.js   # 管抓：配对保存专用会话 Cookie 与 UA，只跟随专用会话自己的令牌轮换
+linuxdo-checkin-runner.js   # 管运行：按打卡时间检查登录并读取主题，保存服务端轮换的新 _t
 ```
 
 这是已在本人 iPhone 验证成功的本地兼容脚本的插件包装；仓库只发布包装配置，不上传 Cookie、浏览器会话或本地脚本正文。原始插件来自 [MyUI0/pic](https://github.com/MyUI0/pic/blob/main/scripts/LinuxDO_Checkin.lpx)。
@@ -212,13 +212,13 @@ linuxdo-checkin-router.js   # 管运行：按打卡时间检查登录并读取�
 
 OpenMinds 插件图标与三个脚本入口使用 `OpenMinds_icon.png`，取自 OpenMinds 官网首页内嵌的官方 256×256 图标。两个插件的图标都通过 jsDelivr 固定提交地址引用，不依赖 GitHub Raw 的当前分支。
 
-安装前，iCloud Loon 的 `Scripts/` 目录必须已有 `linuxdo-cookie-compat.js` 与 `linuxdo-checkin-router.js`。仅导入远程插件不会下载这两个本地脚本；它不是独立安装包，新的设备需要先同步这两个文件。
+安装前，iCloud Loon 的 `Scripts/` 目录必须已有 `linuxdo-cookie-session.js` 与 `linuxdo-checkin-runner.js`。仅导入远程插件不会下载这两个本地脚本；它不是独立安装包，新的设备需要先同步这两个文件。
 
-抓取脚本将同一 Safari 请求中的 Cookie 和 User-Agent 配对保存在 Loon 本地，忽略不含登录凭据的抓取结果，并接住 Safari 登录后的 `Set-Cookie`（request + response 两个钩子都指向同一个 `linuxdo-cookie-compat.js`）；每日保活脚本在自身请求响应里合并服务端旋转的新 `_t`，并在同一次运行中立刻用于后续请求，因此首次登录保存后无需每天打开网页抓取。两者复用相同存储键，切换包装不会清空已保存会话。Loon 3.5.1(983)+；打卡时间在插件参数里填写「打卡时间」cron 表达式（例如 08:15 填 15 8 * * *），默认每天 08:15、3 个主题、单帖 15 秒；只保留一个「Linux.do 定时保活」入口，需要手动执行时直接运行该入口即可，不受设定时间限制。
+Discourse 的 `_t` 登录令牌会随请求轮换，主 Safari 与保活脚本共用同一个令牌时会互相顶号：一方轮换后另一方变成旧令牌，继续浏览就会掉登录。因此保活脚本使用独立的专用会话：首次在 Safari 无痕窗口登录 linux.do，抓取脚本保存这次登录的 Cookie 与 User-Agent；之后主 Safari 使用它自己的登录，抓取脚本忽略主 Safari 的普通请求，不再用旧令牌覆盖专用会话。每日保活脚本在自身请求响应里合并服务端旋转的新 `_t`，并在同一次运行中立刻用于后续请求，所以专用会话可以持续自动续期，无需每天打开网页抓取。两者复用相同存储键。Loon 3.5.1(983)+；打卡时间在插件参数里填写「打卡时间」cron 表达式（例如 08:15 填 15 8 * * *），默认每天 08:15、3 个主题、单帖 15 秒；只保留一个「Linux.do 定时保活」入口，需要手动执行时直接运行该入口即可，不受设定时间限制。
 
-从主配置脚本迁移时，启用本插件并移除原来的三条 Linux.do Script，停用原始远程插件，避免定时任务重复运行。MitM 的 `linux.do` 由本插件声明。首次安装或会话彻底失效时，在同一节点下用 Safari 登录一次并刷新首页，等待「Safari 会话已保存」通知；之后由每日保活自动轮换并保存令牌，无需每天打开网页。
+从主配置脚本迁移时，启用本插件并移除原来的三条 Linux.do Script，停用原始远程插件，避免定时任务重复运行。MitM 的 `linux.do` 由本插件声明。首次安装、从旧共享会话升级或专用会话彻底失效时，在同一节点下打开 Safari 无痕窗口登录 linux.do 并刷新一次首页，等待「专用会话已保存」通知，然后关闭无痕窗口；主 Safari 原有的登录继续独立使用。之后由每日保活自动轮换并保存专用令牌，无需每天打开网页。
 
-验证：2026-12-08 用户确认本地兼容脚本在 iPhone 成功；离线检查覆盖会话配对、无登录凭据请求不覆盖、响应 `Set-Cookie` 捕获、同轮 `_t` 轮换即时生效、Cookie 合并与过期处理、缺失存储、403 分类与完整模拟流程。插件包装另做参数绑定、依赖文件和远程下载比对；包装本身仍需手机同步加载后确认。
+验证：2026-12-08 用户确认本地兼容脚本在 iPhone 成功；2026-12-25 起改为专用会话，离线检查覆盖首次配对、主 Safari 请求不覆盖专用令牌、专用会话轮换保存、重新登录配对、同轮 `_t` 轮换即时生效、Cookie 合并与过期处理、缺失存储、403 分类与完整模拟流程。插件包装另做参数绑定、依赖文件和远程下载比对；专用会话仍需手机用无痕窗口重新配对一次后确认。
 
 ## AgentRouter 自动签到插件
 

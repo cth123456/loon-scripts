@@ -1,9 +1,10 @@
 const BASE_URL = "https://linux.do";
 // Local compatibility patch of MyUI0/pic/scripts/linuxdo-checkin.js; 2026-12-08.
-const SCRIPT_VERSION = "router-v1";
+const SCRIPT_VERSION = "runner-v2";
 const SESSION_KEY = "linuxdo.browserContext";
 const COOKIE_KEY = "linuxdo.cookie";
 const TOKEN_KEY = "linuxdo.token";
+const PAIR_KEY = "linuxdo.needsPair";
 const DEFAULT_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 let browserUserAgent = "";
 let currentCookie = "";
@@ -262,7 +263,8 @@ async function getCurrentUser() {
   const data = json(response.data, "登录检查");
   const user = data.current_user;
   if (!user || !user.username) {
-    throw new Error("Cookie 已失效，请在 Safari 中重新登录 linux.do 并访问一次首页");
+    $persistentStore.write("true", PAIR_KEY);
+    throw new Error("专用会话已失效，请用 Safari 无痕窗口重新登录 linux.do 并刷新一次首页，等待“专用会话已保存”通知");
   }
   return user;
 }
@@ -382,7 +384,7 @@ async function main() {
   }
   if (!session || typeof session.cookie !== "string" || typeof session.userAgent !== "string"
       || !/(?:^|;\s*)_t=[^;]+/.test(session.cookie) || !session.userAgent) {
-    throw new Error("尚未保存兼容版会话：请启用 MitM，在 Safari 登录 linux.do 并刷新首页，等待“Safari 会话已保存”通知");
+    throw new Error("尚未保存专用会话：请启用 MitM，用 Safari 无痕窗口登录 linux.do 并刷新首页，等待“专用会话已保存”通知");
   }
   currentCookie = session.cookie;
   browserUserAgent = session.userAgent;
@@ -390,6 +392,7 @@ async function main() {
   const initialCookie = currentCookie;
 
   const user = await getCurrentUser();
+  $persistentStore.write("false", PAIR_KEY);
   const csrf = await getCsrf();
   const topics = shuffle(await getLatestTopics()).slice(0, topicCount);
   const successes = [];
